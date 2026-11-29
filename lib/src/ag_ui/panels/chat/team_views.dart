@@ -468,8 +468,9 @@ class _AgUiTeamGraphState extends State<AgUiTeamGraph>
       text.length > _labelMax ? '${text.substring(0, _labelMax - 1)}…' : text;
 
   /// The drawing space for a box of [width] × [height] pixels: elements keep the size they have at the design size, scaled by
-  /// the tighter of the two dimensions, and the ring stretches to the rest of the space (never past 1.4 : 1, so a tall
-  /// narrow box gets a centered constellation, not a thread). Mirrors the React graph.
+  /// the tighter of the two dimensions, and the ring stretches to the rest of the space (never past 1.4 : 1 either way, so a
+  /// tall narrow box gets a centered constellation, not a thread, and a wide low one no links stretched across it). Mirrors the
+  /// React graph.
   static _Frame _frameFor(double width, double height) {
     final fitted = math.min(width / _width, height / _height);
     // A tall, narrow box (a side panel) would make everything tiny that way, so there the scale follows the width — down to
@@ -477,8 +478,10 @@ class _AgUiTeamGraphState extends State<AgUiTeamGraph>
     final scale = height > width * _tallBox ? math.max(fitted, math.min(1.0, width / _narrowWidth)) : fitted;
     final w = math.min(width / scale, 1200.0);
     final h = math.min(height / scale, 1200.0);
-    final ringX = math.max(w / 2 - 48, 100.0);
-    final ringY = math.min(math.max(h / 2 - 58, 85.0), ringX * 1.4);
+    // Never past 1.4 : 1 either way: a wide, low box gets a centered constellation too, not links stretched across it.
+    final roomY = math.max(h / 2 - 58, 85.0);
+    final ringX = math.min(math.max(w / 2 - 48, 100.0), roomY * 1.4);
+    final ringY = math.min(roomY, ringX * 1.4);
     return _Frame(
       scale: scale,
       width: w,
