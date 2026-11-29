@@ -497,8 +497,8 @@ class _AgUiTeamGraphState extends State<AgUiTeamGraph>
       );
 
   /// Lays the members out as a constellation: each group gets an angular sector of the ring in proportion to its size, a
-  /// junction dot on the way to it, and its members spread across the sector. A member without a group is its own sector,
-  /// linked straight to the hub. Mirrors the React graph.
+  /// junction dot on the way to it, and its members spread across the sector. A member without a group, or alone in its group,
+  /// is its own sector, linked straight to the hub. Mirrors the React graph.
   static List<_Branch> _layout(List<AgUiTeamMember> others, _Frame frame) {
     final units = <List<AgUiTeamMember>>[];
     for (final member in others) {
@@ -518,7 +518,10 @@ class _AgUiTeamGraphState extends State<AgUiTeamGraph>
       final key = agUiTeamGroupKey(unit.first.group);
       final sector = 2 * math.pi * unit.length / total;
       final middle = cursor + sector / 2;
-      final junction = key == null ? null : _onRing(frame, middle, _junction);
+      // A group of one member has nothing to branch: its member is linked straight to the hub (a junction for one member read
+      // as a second link). Its badge stays, where the junction would be, beside that link.
+      final badge = key == null ? null : _onRing(frame, middle, _junction);
+      final junction = unit.length == 1 ? null : badge;
       final placed = <_Placed>[];
       for (var i = 0; i < unit.length; i++) {
         final angle = cursor + sector * (i + 0.5) / unit.length;
@@ -539,6 +542,7 @@ class _AgUiTeamGraphState extends State<AgUiTeamGraph>
           key: key,
           name: key == null ? null : unit.first.group!.trim(),
           junction: junction,
+          badge: badge,
           angle: middle,
           members: placed,
         ),
@@ -940,6 +944,7 @@ class _Branch {
     required this.key,
     required this.name,
     required this.junction,
+    required this.badge,
     required this.angle,
     required this.members,
   });
@@ -949,6 +954,9 @@ class _Branch {
   /// The group's name as written by the team editor.
   final String? name;
   final Offset? junction;
+
+  /// Where the group's badge is set: beside its junction, or for a group of one, at that place beside its link.
+  final Offset? badge;
 
   /// Direction of the junction from the center, in radians.
   final double angle;
@@ -1298,8 +1306,8 @@ class _BranchPainter extends CustomPainter {
           2.6 * scale,
           Paint()..color = color.withValues(alpha: active ? 1.0 : 0.4),
         );
-        if (branch.name != null) _label(canvas, branch, color);
       }
+      if (branch.name != null && branch.badge != null) _label(canvas, branch, color);
     }
     if (hubAlone && hubGroupName != null) {
       final color = colors[hubGroupKey] ?? labelColor.withValues(alpha: 0.5);
@@ -1320,7 +1328,7 @@ class _BranchPainter extends CustomPainter {
   void _label(Canvas canvas, _Branch branch, Color color) {
     final px = -math.sin(branch.angle);
     final py = math.cos(branch.angle);
-    final j = branch.junction! * scale;
+    final j = branch.badge! * scale;
     _drawPill(
       canvas,
       name: branch.name!,
