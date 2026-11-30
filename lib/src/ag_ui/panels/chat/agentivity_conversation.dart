@@ -89,7 +89,7 @@ class AgentivityConversation implements IChatProvider {
     }
     if (asked != null && chat.pendingHilGate?.requestId != asked.requestId) {
       final thread = threads.where((t) => t.isDefault).firstOrNull ?? threads.firstOrNull;
-      chat.setHilGate(ChatHilGate(requestId: asked.requestId, threadId: thread?.threadId ?? chat.ownThread(), question: asked.question ?? asked.title ?? '', title: asked.title ?? (asked.askedToYou ? 'Your approval' : 'Your answer')));
+      chat.setHilGate(ChatHilGate(requestId: asked.requestId, threadId: thread?.threadId ?? chat.ownThread(), question: asked.question ?? asked.title ?? '', title: [asked.title ?? (asked.askedToYou ? 'Your approval' : 'Your answer'), if (asked.forWhom != null) asked.forWhom!].join(' · ')));
     }
 
     final execution = await client.runs.fetchExecution(id);

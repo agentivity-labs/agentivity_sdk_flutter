@@ -467,6 +467,8 @@ class DeskQuestion {
     this.createdAt,
     this.startedBy,
     this.askedToYou = false,
+    this.assignees = const [],
+    this.toEveryone = false,
     this.files = 0,
   });
 
@@ -486,6 +488,15 @@ class DeskQuestion {
   /// Asked to them by name (an approval by a colleague), rather than waiting in a conversation of theirs.
   final bool askedToYou;
 
+  /// The people it is asked to, by name: only they answer it, the first answer wins.
+  final List<String> assignees;
+
+  /// Asked to everyone in the space: no one is named, and no one started what asks it (a schedule, a webhook).
+  final bool toEveryone;
+
+  /// Who it is for, said: « For Claire, Hugo », « For everyone in the space »; null when it is simply theirs.
+  String? get forWhom => assignees.isNotEmpty ? 'For ${assignees.join(', ')}' : toEveryone ? 'For everyone in the space' : null;
+
   /// How many files are shown with it (the photos, the PDF to approve): they are seen in its conversation before it is answered.
   final int files;
 
@@ -504,6 +515,8 @@ class DeskQuestion {
         createdAt: _date(json['createdAt']),
         startedBy: _text(json['startedBy']),
         askedToYou: json['askedToYou'] == true,
+        assignees: json['assignees'] is List ? [for (final a in json['assignees'] as List) if (a != null) a.toString()] : const [],
+        toEveryone: json['toEveryone'] == true,
         files: json['files'] is List ? (json['files'] as List).length : 0,
       );
 }
