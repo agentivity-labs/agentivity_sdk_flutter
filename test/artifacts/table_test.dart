@@ -56,7 +56,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Inbox'), findsOneWidget);
-    expect(find.text('Received today'), findsOneWidget);
+    expect(find.text('3 rows · Received today'), findsOneWidget);
     for (final label in ['Priority', 'From', 'Amount', 'Done', 'Link']) {
       expect(find.text(label), findsOneWidget);
     }
@@ -68,7 +68,6 @@ void main() {
     expect(find.text('1,200'), findsOneWidget);
     expect(find.text('40%'), findsOneWidget);
     expect(find.text('Open'), findsOneWidget);
-    expect(find.text('3 rows'), findsOneWidget);
   });
 
   testWidgets('the rows of a group are shown together under its name, in the order groups first appear', (tester) async {

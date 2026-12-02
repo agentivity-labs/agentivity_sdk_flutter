@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../ag_ui/widgets/ag_ui_markdown_body.dart';
 import '../registry.dart';
-import '../shell/ag_artifact_card.dart';
 import '../shell/ag_artifact_image.dart';
 
 /// A table of rows compared on the same columns: the standard AG-UI `Table` widget.
@@ -110,7 +109,7 @@ class _AgTableState extends State<AgTable> {
   /// The action chosen, once the person answered: the table is then answered and its buttons inert.
   String? _answered;
 
-  static const double _rowHeight = 40;
+  static const double _rowHeight = 38;
 
   List<_Column> get _columns => [for (final c in (widget.props['columns'] as List? ?? const [])) _Column.of(c)];
 
@@ -216,20 +215,36 @@ class _AgTableState extends State<AgTable> {
     final hasActions = tableActions.isNotEmpty || rows.any((r) => r.actions.isNotEmpty);
     final hasDetail = rows.any((r) => r.detail != null);
     final grouped = rows.any((r) => r.group != null);
-    final actionsSide = hasActions ? 24.0 + 96.0 * (tableActions.length + rows.fold<int>(0, (m, r) => r.actions.length > m ? r.actions.length : m)) : 0.0;
+    final actionsSide = hasActions ? 20.0 + 78.0 * (tableActions.length + rows.fold<int>(0, (m, r) => r.actions.length > m ? r.actions.length : m)) : 0.0;
 
-    return AgArtifactCard(
-      title: title,
-      icon: Icons.table_chart_outlined,
+    final muted = cs.onSurface.withValues(alpha: 0.55);
+    final count = rows.length == 1 ? '1 row' : '${rows.length} rows';
+    // No card around it: a title line, then the table in one thin frame.
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (caption != null && caption.isNotEmpty) ...[Text(caption, style: TextStyle(fontSize: 12, color: cs.onSurface.withValues(alpha: 0.6))), const SizedBox(height: 8)],
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.end,
+              spacing: 8,
+              children: [
+                Text(title, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: cs.onSurface)),
+                if (rows.isNotEmpty || (caption != null && caption.isNotEmpty))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 1),
+                    child: Text([if (rows.isNotEmpty) count, if (caption != null && caption.isNotEmpty) caption].join(' · '), style: TextStyle(fontSize: 12, color: muted)),
+                  ),
+              ],
+            ),
+          ),
           if (columns.isEmpty || rows.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Text(widget.props['emptyText']?.toString() ?? 'No rows', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: cs.onSurface.withValues(alpha: 0.55))),
+              child: Text(widget.props['emptyText']?.toString() ?? 'No rows', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: muted)),
             )
           else
             LayoutBuilder(
@@ -245,9 +260,9 @@ class _AgTableState extends State<AgTable> {
                 final widths = [for (final c in columns) c.minWidth + spare];
                 final total = widths.fold<double>(0, (s, w) => s + w) + leading + actionsWidth;
                 return ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(12),
                   child: DecoratedBox(
-                    decoration: BoxDecoration(border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)), borderRadius: BorderRadius.circular(6)),
+                    decoration: BoxDecoration(border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)), borderRadius: BorderRadius.circular(12)),
                     child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: SizedBox(
@@ -280,10 +295,6 @@ class _AgTableState extends State<AgTable> {
                 );
               },
             ),
-          if (rows.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(rows.length == 1 ? '1 row' : '${rows.length} rows', textAlign: TextAlign.end, style: TextStyle(fontSize: 11, color: cs.onSurface.withValues(alpha: 0.5))),
-          ],
         ],
       ),
     );
@@ -293,7 +304,7 @@ class _AgTableState extends State<AgTable> {
     final cs = Theme.of(context).colorScheme;
     return Container(
       height: _rowHeight,
-      decoration: BoxDecoration(color: cs.surfaceContainerHigh, border: Border(bottom: BorderSide(color: cs.outlineVariant))),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.5)))),
       child: Row(
         children: [
           SizedBox(width: leading),
@@ -304,7 +315,7 @@ class _AgTableState extends State<AgTable> {
                 key: ValueKey('ag-table-header-$i'),
                 onTap: columns[i].sortable ? () => _sortBy(i) : null,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Row(
                     mainAxisAlignment: switch (columns[i].textAlign) {
                       TextAlign.end => MainAxisAlignment.end,
@@ -312,8 +323,8 @@ class _AgTableState extends State<AgTable> {
                       _ => MainAxisAlignment.start,
                     },
                     children: [
-                      Flexible(child: Text(columns[i].label, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cs.onSurface))),
-                      if (_sortColumn == i) Icon(_ascending ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded, size: 14, color: cs.primary),
+                      Flexible(child: Text(columns[i].label, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: cs.onSurface.withValues(alpha: _sortColumn == i ? 0.85 : 0.55)))),
+                      if (_sortColumn == i) Icon(_ascending ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded, size: 13, color: cs.onSurface.withValues(alpha: 0.7)),
                     ],
                   ),
                 ),
@@ -327,10 +338,16 @@ class _AgTableState extends State<AgTable> {
 
   Widget _groupHeader(BuildContext context, String? group, int count) {
     final cs = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(color: cs.primaryContainer.withValues(alpha: 0.35), border: Border(bottom: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.5)))),
-      child: Text('${group ?? 'Other'} · $count', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cs.onSurface)),
+    // A group is a quiet heading over its rows, not a colored band.
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 4),
+      child: Text.rich(
+        TextSpan(children: [
+          TextSpan(text: group ?? 'Other', style: TextStyle(fontWeight: FontWeight.w600, color: cs.onSurface.withValues(alpha: 0.75))),
+          TextSpan(text: ' · $count', style: TextStyle(color: cs.onSurface.withValues(alpha: 0.45))),
+        ]),
+        style: const TextStyle(fontSize: 12),
+      ),
     );
   }
 
@@ -339,13 +356,13 @@ class _AgTableState extends State<AgTable> {
     final open = _open.contains(row.index);
     final actions = [...tableActions, ...row.actions];
     final line = Material(
-      color: odd ? cs.surfaceContainerLow.withValues(alpha: 0.6) : Colors.transparent,
+      color: Colors.transparent,
       child: InkWell(
         key: ValueKey('ag-table-row-${row.id}'),
         onTap: row.detail == null ? null : () => setState(() => open ? _open.remove(row.index) : _open.add(row.index)),
         child: Container(
           constraints: const BoxConstraints(minHeight: _rowHeight),
-          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.35)))),
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.3)))),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -360,7 +377,7 @@ class _AgTableState extends State<AgTable> {
                     SizedBox(
                       width: widths[i],
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                         child: Align(
                           alignment: switch (columns[i].textAlign) {
                             TextAlign.end => Alignment.centerRight,
@@ -382,7 +399,7 @@ class _AgTableState extends State<AgTable> {
                 ],
               ),
               if (actionsBelow && actions.isNotEmpty)
-                Padding(padding: EdgeInsets.fromLTRB(leading + 10, 0, 10, 8), child: Wrap(spacing: 6, runSpacing: 4, children: [for (final action in actions) _actionButton(context, row, action)])),
+                Padding(padding: EdgeInsets.fromLTRB(leading + 12, 0, 12, 10), child: Wrap(spacing: 6, runSpacing: 4, children: [for (final action in actions) _actionButton(context, row, action)])),
             ],
           ),
         ),
@@ -392,8 +409,8 @@ class _AgTableState extends State<AgTable> {
     return [
       line,
       Container(
-        padding: EdgeInsets.fromLTRB(leading + 10, 8, 10, 10),
-        decoration: BoxDecoration(color: cs.surfaceContainerLowest, border: Border(bottom: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.35)))),
+        padding: EdgeInsets.fromLTRB(leading + 12, 10, 12, 12),
+        decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.025), border: Border(bottom: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.3)))),
         child: _detail(context, row.detail!),
       ),
     ];
@@ -406,17 +423,32 @@ class _AgTableState extends State<AgTable> {
     final chosen = _answered == '$id:${row.id}';
     final enabled = _answered == null && widget.props['__onSubmit'] != null;
     final tone = action['tone']?.toString();
+    // Small buttons inside the rows: they should not weigh more than the cells.
     final style = ButtonStyle(
       visualDensity: VisualDensity.compact,
-      padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10, vertical: 4)),
-      minimumSize: const WidgetStatePropertyAll(Size(0, 28)),
-      textStyle: const WidgetStatePropertyAll(TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-      foregroundColor: tone == 'danger' ? WidgetStatePropertyAll(cs.error) : null,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 8)),
+      minimumSize: const WidgetStatePropertyAll(Size(0, 24)),
+      fixedSize: const WidgetStatePropertyAll(Size.fromHeight(24)),
+      shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(6))),
+      side: tone == 'primary' ? null : WidgetStatePropertyAll(BorderSide(color: cs.outlineVariant)),
+      textStyle: const WidgetStatePropertyAll(TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500)),
+      foregroundColor: tone == 'danger' ? WidgetStatePropertyAll(cs.error) : (tone == 'primary' ? null : WidgetStatePropertyAll(cs.onSurface.withValues(alpha: 0.8))),
     );
     final key = ValueKey('ag-table-action-$id-${row.id}');
     final text = Text(chosen ? '✓ $label' : label);
     // The main action is a solid button: a tonal one reads as switched off on a light theme.
-    if (tone == 'primary') return FilledButton(key: key, style: style, onPressed: enabled ? () => _act(row, action) : null, child: text);
+    if (tone == 'primary') {
+      return FilledButton(
+        key: key,
+        style: style.copyWith(
+          backgroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? cs.onSurface.withValues(alpha: 0.08) : cs.onSurface),
+          foregroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? cs.onSurface.withValues(alpha: 0.4) : cs.surface),
+        ),
+        onPressed: enabled ? () => _act(row, action) : null,
+        child: text,
+      );
+    }
     return chosen ? FilledButton.tonal(key: key, style: style, onPressed: null, child: text) : OutlinedButton(key: key, style: style, onPressed: enabled ? () => _act(row, action) : null, child: text);
   }
 
@@ -438,7 +470,7 @@ class _AgTableState extends State<AgTable> {
 
   Widget _cell(BuildContext context, _Column column, Object? value) {
     final cs = Theme.of(context).colorScheme;
-    final style = TextStyle(fontSize: 12.5, color: cs.onSurface);
+    final style = TextStyle(fontSize: 13, color: cs.onSurface);
     if (value is Map && value['widget'] != null) {
       return _nested(context, value['widget']) ?? Text((value['widget'] as Map?)?['type']?.toString() ?? '', style: style.copyWith(color: cs.onSurface.withValues(alpha: 0.5)));
     }
@@ -500,13 +532,13 @@ class _AgTableState extends State<AgTable> {
     if (label.isEmpty) return const SizedBox.shrink();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(999), border: Border.all(color: color.withValues(alpha: 0.45))),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(999)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(width: 6, height: 6, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
           const SizedBox(width: 5),
-          Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: tone == null || tone == 'neutral' ? cs.onSurface : color))),
+          Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: tone == null || tone == 'neutral' ? cs.onSurface.withValues(alpha: 0.75) : Color.lerp(color, Colors.black, 0.25)))),
         ],
       ),
     );
