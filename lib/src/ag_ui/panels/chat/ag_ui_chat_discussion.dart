@@ -444,10 +444,10 @@ class _AgUiChatDiscussionState extends State<AgUiChatDiscussion> {
   /// A display component (a chart, a cover image) is skipped: arriving after the question, it
   /// must not take the question's place and leave the real one read-only.
   bool _hasInteractiveWidget(ChatMessage message) {
-    bool asks(Object? type) => type is String && !(widget.widgetRegistry?.isDisplay(type) ?? false);
+    bool asks(Object? type, Object? props) => type is String && !(widget.widgetRegistry?.isDisplay(type, props is Map ? Map<String, dynamic>.from(props) : null) ?? false);
     final blocks = message.blocks;
-    if (blocks != null && blocks.any((b) => b.type != 'text' && asks(b.type))) return true;
-    return asks(message.metadata?['widgetType']);
+    if (blocks != null && blocks.any((b) => b.type != 'text' && asks(b.type, b.widgetProps))) return true;
+    return asks(message.metadata?['widgetType'], message.metadata?['widgetProps']);
   }
 
   void _scrollToBottom() {
@@ -710,8 +710,8 @@ class _MessageBubble extends StatelessWidget {
   /// Flutter to dispose the old Element (and its State — the typed answer's
   /// TextEditingControllers) and mount a fresh one, so the answer text
   /// silently disappeared right when the form flipped to read-only.
-  Widget _dimIfDisabled(Widget built, String component) {
-    final live = enabled || (widgetRegistry?.isDisplay(component) ?? false);
+  Widget _dimIfDisabled(Widget built, String component, [Map<String, dynamic>? props]) {
+    final live = enabled || (widgetRegistry?.isDisplay(component, props) ?? false);
     return IgnorePointer(
       ignoring: !live,
       child: Opacity(opacity: live ? 1.0 : 0.55, child: built),
@@ -794,7 +794,7 @@ class _MessageBubble extends StatelessWidget {
                     };
                     final built = widgetRegistry!.build(context, block.type, props) ?? AgUnknownChoices.fromProps(props);
                     if (built == null) return const SizedBox.shrink();
-                    return Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: _dimIfDisabled(built, block.type));
+                    return Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: _dimIfDisabled(built, block.type, block.widgetProps));
                   },
                 ),
           ],
@@ -824,7 +824,7 @@ class _MessageBubble extends StatelessWidget {
         final label = _speakerLabel(context);
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
-          child: label == null ? _dimIfDisabled(built, widgetType) : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [label, _dimIfDisabled(built, widgetType)]),
+          child: label == null ? _dimIfDisabled(built, widgetType, baseProps) : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [label, _dimIfDisabled(built, widgetType, baseProps)]),
         );
       }
     }

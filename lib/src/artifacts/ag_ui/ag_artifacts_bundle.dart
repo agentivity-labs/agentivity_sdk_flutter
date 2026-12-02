@@ -61,6 +61,7 @@ class AgArtifactsBundle {
         ...extra,
       },
       displayComponents: {...artifactDisplayComponents, ...displayComponents},
+      asksWhen: artifactAsksWhen,
     );
   }
 }

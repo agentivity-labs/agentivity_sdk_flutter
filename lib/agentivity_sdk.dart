@@ -133,6 +133,7 @@ export 'src/artifacts/charts/ag_radar_chart.dart';
 export 'src/artifacts/data/ag_metric_card.dart';
 export 'src/artifacts/data/ag_stat_grid.dart';
 export 'src/artifacts/data/ag_key_value.dart';
+export 'src/artifacts/data/ag_table.dart';
 
 // ── Artifacts: code ───────────────────────────────────────────────────────────
 export 'src/artifacts/code/ag_code_block.dart';

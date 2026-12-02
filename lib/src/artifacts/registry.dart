@@ -10,6 +10,7 @@ import 'code/ag_json_viewer.dart';
 import 'data/ag_key_value.dart';
 import 'data/ag_metric_card.dart';
 import 'data/ag_stat_grid.dart';
+import 'data/ag_table.dart';
 import 'interaction/ag_choice_card.dart';
 import 'interaction/ag_confirm_card.dart';
 import 'interaction/ag_date_picker_card.dart';
@@ -38,7 +39,7 @@ export '../ag_ui/tools/ag_ui_widget_registry.dart' show AgUiComponentBuilder;
 /// dims them (see `AgUiWidgetRegistry.isDisplay`). Every other built-in collects an answer.
 const Set<String> artifactDisplayComponents = {
   'BarChart', 'LineChart', 'PieChart', 'AreaChart', 'RadarChart',
-  'MetricCard', 'StatGrid', 'KeyValue',
+  'MetricCard', 'StatGrid', 'KeyValue', 'Table',
   'CodeBlock', 'JsonViewer',
   'StatusCard', 'Timeline',
   'Latex',
@@ -48,6 +49,9 @@ const Set<String> artifactDisplayComponents = {
   // Recaps what was collected and asks nothing itself.
   'SummaryCard',
 };
+
+/// The display components that ask all the same with some props: a `Table` with actions on the table or on a row.
+final Map<String, bool Function(Map<String, dynamic> props)> artifactAsksWhen = {'Table': AgTable.asks};
 
 Map<String, AgUiComponentBuilder> buildArtifactsRegistry() {
   return {
@@ -62,6 +66,7 @@ Map<String, AgUiComponentBuilder> buildArtifactsRegistry() {
     'MetricCard': (context, p) => AgMetricCard(props: p),
     'StatGrid':   (context, p) => AgStatGrid(props: p),
     'KeyValue':   (context, p) => AgKeyValue(props: p),
+    'Table':      (context, p) => AgTable(props: p),
 
     // Code
     'CodeBlock':  (context, p) => AgCodeBlock(props: p),
