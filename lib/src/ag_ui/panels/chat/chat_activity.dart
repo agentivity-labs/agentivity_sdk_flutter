@@ -58,7 +58,6 @@ class AgUiChatActivityStyle {
     this.thinkingLabel = 'In progress…',
     this.label,
     this.showLabel = true,
-    this.showElapsed = true,
   });
 
   final AgUiChatActivityAnimation animation;
@@ -93,9 +92,6 @@ class AgUiChatActivityStyle {
   /// False shows the mark alone.
   final bool showLabel;
 
-  /// Shows how long it has been working, after the text ("2 min 41 s"), so a long wait reads as work going on.
-  final bool showElapsed;
-
   String labelOf(AgUiChatActivity activity) {
     if (label != null) return label!(activity);
     final said = activity.label?.trim();
@@ -111,7 +107,7 @@ class AgUiChatActivityStyle {
 /// [AgUiChatActivityStyle.delay], and gone the moment it is null again. The time counts from when the work started, as far as
 /// this line knows: from when [activity] stopped being null.
 ///
-/// [AgUiChatDiscussion] places it above the input, by default; it is public for layouts that put it elsewhere.
+/// [AgUiChatDiscussion] always places it above the input; it is public for layouts that put it elsewhere.
 class AgUiChatActivityIndicator extends StatefulWidget {
   const AgUiChatActivityIndicator({super.key, required this.activity, this.style = const AgUiChatActivityStyle(), this.builder});
 
@@ -160,11 +156,9 @@ class _AgUiChatActivityIndicatorState extends State<AgUiChatActivityIndicator> {
 
     _since = clock.now();
     // The time shown moves on every second while it works.
-    if (widget.style.showElapsed) {
-      _clock = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted && _due) setState(() {});
-      });
-    }
+    _clock = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && _due) setState(() {});
+    });
 
     if (widget.style.delay <= Duration.zero) {
       _due = true;
@@ -206,7 +200,7 @@ class _AgUiChatActivityIndicatorState extends State<AgUiChatActivityIndicator> {
     final textStyle = style.textStyle ?? theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final text = style.labelOf(activity);
     final since = _since;
-    final elapsed = style.showElapsed && since != null ? elapsedText(clock.now().difference(since)) : null;
+    final elapsed = since != null ? elapsedText(clock.now().difference(since)) : null;
     // People who asked their system for less motion get a still mark.
     final animation = (MediaQuery.maybeOf(context)?.disableAnimations ?? false) ? AgUiChatActivityAnimation.none : style.animation;
 

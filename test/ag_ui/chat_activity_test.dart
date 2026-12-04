@@ -111,10 +111,10 @@ void main() {
       events.close();
     });
 
-    Future<void> pumpChat(WidgetTester tester, {bool show = true, bool? running, String? label}) =>
-        tester.pumpWidget(_host(AgUiChatDiscussion(client: AgentivityPlatformClient(baseUrl: 'http://localhost:1'), controller: controller, autoLoad: false, showActivityIndicator: show, running: running, activityLabel: label)));
+    Future<void> pumpChat(WidgetTester tester, {bool? running, String? label}) =>
+        tester.pumpWidget(_host(AgUiChatDiscussion(client: AgentivityPlatformClient(baseUrl: 'http://localhost:1'), controller: controller, autoLoad: false, running: running, activityLabel: label)));
 
-    testWidgets('is on by default, with the time it has been working', (tester) async {
+    testWidgets('is always there, with the time it has been working', (tester) async {
       await tester.pumpWidget(_host(AgUiChatDiscussion(client: AgentivityPlatformClient(baseUrl: 'http://localhost:1'), controller: controller, autoLoad: false)));
       controller.feedEvent(_event(_started));
       await _wait(tester);
@@ -130,14 +130,6 @@ void main() {
       await tester.pump();
       expect(find.text('In progress…'), findsNothing);
       expect(find.byKey(const ValueKey('ag-chat-activity-elapsed')), findsNothing);
-    });
-
-    testWidgets('can be turned off', (tester) async {
-      await pumpChat(tester, show: false);
-      controller.feedEvent(_event(_started));
-      await _wait(tester);
-      expect(find.byType(AgUiChatActivityIndicator), findsNothing);
-      expect(find.text('In progress…'), findsNothing);
     });
 
     testWidgets('shows while the run works and goes when it finishes', (tester) async {

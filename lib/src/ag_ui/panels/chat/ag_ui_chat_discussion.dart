@@ -82,7 +82,6 @@ class AgUiChatDiscussion extends StatefulWidget {
     this.running,
     this.connection,
     this.showActiveMemberIndicator = false,
-    this.showActivityIndicator = true,
     this.activityLabel,
     this.activityStyle = const AgUiChatActivityStyle(),
     this.activityBuilder,
@@ -188,14 +187,6 @@ class AgUiChatDiscussion extends StatefulWidget {
   /// while a Team member is taking its turn (driven by [ChatController.activeMember]).
   /// Off by default; has no effect for a standalone Agent, which never sets [ChatController.activeMember].
   final bool showActiveMemberIndicator;
-
-  /// Shows a discreet "it is working" line at the end of the conversation (a small turning mark, "In progress…" or the team
-  /// member at work, and the time it has been working) for as long as a run is in progress, and removes it the moment the run
-  /// ends, fails, is stopped or asks something. On by default, for an agent, a workflow and a team alike: a long wait never
-  /// looks like nothing happening. It follows the same signal as the stop button ([running] or
-  /// [ChatController.isAwaitingResponse]) and appears only after [AgUiChatActivityStyle.delay], so a quick answer shows none.
-  /// While a Team member is shown by [showActiveMemberIndicator], that indicator stands in its place.
-  final bool showActivityIndicator;
 
   /// What the app says is going on ("Reading your files"), shown instead of the default text. Null leaves the default:
   /// the member at work when there is one, otherwise [AgUiChatActivityStyle.thinkingLabel].
@@ -594,10 +585,14 @@ class _AgUiChatDiscussionState extends State<AgUiChatDiscussion> {
           ),
 
         if (widget.showActiveMemberIndicator && activeMember != null && !teamAtWork)
-          _ActiveMemberIndicator(member: AgUiChatMember(memberEntityId: activeMember.memberEntityId, displayName: activeMember.displayName), resolver: widget.resolveMemberAvatar)
-        else if (widget.showActivityIndicator)
-          // Always in the tree while the option is on, so that it keeps its own delay; it draws nothing when idle.
-          Align(
+          _ActiveMemberIndicator(member: AgUiChatMember(memberEntityId: activeMember.memberEntityId, displayName: activeMember.displayName), resolver: widget.resolveMemberAvatar),
+
+        // The line that says a run is at work, at the end of the conversation: always there, for an agent, a workflow and a
+        // team alike, so a long wait never looks like nothing happening. A small turning mark, "In progress…" or the team member
+        // at work, and the time it has been working; gone the moment the run answers, ends, fails, is stopped or asks
+        // something. It follows the same signal as the stop button, and shows only after [AgUiChatActivityStyle.delay], so a
+        // quick answer shows none. Always in the tree, so that it keeps its own delay; it draws nothing when idle.
+        Align(
             alignment: AlignmentDirectional.centerStart,
             child: AgUiChatActivityIndicator(
               // Busy is what the stop button goes by. A question waiting for its answer is not work in progress; one
