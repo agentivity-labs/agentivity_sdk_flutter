@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 
 /// What the conversation is busy with while a run is in progress and nothing has been said yet. Given to
@@ -46,7 +47,7 @@ enum AgUiChatActivityAnimation {
 @immutable
 class AgUiChatActivityStyle {
   const AgUiChatActivityStyle({
-    this.animation = AgUiChatActivityAnimation.dots,
+    this.animation = AgUiChatActivityAnimation.spin,
     this.icon,
     this.color,
     this.textStyle,
@@ -54,9 +55,10 @@ class AgUiChatActivityStyle {
     this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
     this.delay = const Duration(milliseconds: 300),
     this.period = const Duration(milliseconds: 1200),
-    this.thinkingLabel = 'Thinking…',
+    this.thinkingLabel = 'In progress…',
     this.label,
     this.showLabel = true,
+    this.showElapsed = true,
   });
 
   final AgUiChatActivityAnimation animation;
@@ -84,29 +86,32 @@ class AgUiChatActivityStyle {
   /// What is said when nothing more is known.
   final String thinkingLabel;
 
-  /// Turns what is going on into the text shown. Defaults to the app's own label, then "<member> is working on it…", then
+  /// Turns what is going on into the text shown. Defaults to the app's own label, then "<member> is working…", then
   /// [thinkingLabel].
   final String Function(AgUiChatActivity activity)? label;
 
   /// False shows the mark alone.
   final bool showLabel;
 
+  /// Shows how long it has been working, after the text ("2 min 41 s"), so a long wait reads as work going on.
+  final bool showElapsed;
+
   String labelOf(AgUiChatActivity activity) {
     if (label != null) return label!(activity);
     final said = activity.label?.trim();
     if (said != null && said.isNotEmpty) return said;
     final member = (activity.memberName ?? activity.memberEntityId)?.trim();
-    if (member != null && member.isNotEmpty) return '$member is working on it…';
+    if (member != null && member.isNotEmpty) return '$member is working…';
     return thinkingLabel;
   }
 }
 
-/// A discreet "it is working" line: a small moving mark and a short text. It is shown while [activity] is not null, after
-/// [AgUiChatActivityStyle.delay], and gone the moment it is null again. It holds no timer of its own beyond that delay: what
-/// it shows is only ever what it is given.
+/// A discreet "it is working" line at the end of the conversation: a small turning mark, a short text ("In progress…", or the
+/// team member at work) and the time it has been working. It is shown while [activity] is not null, after
+/// [AgUiChatActivityStyle.delay], and gone the moment it is null again. The time counts from when the work started, as far as
+/// this line knows: from when [activity] stopped being null.
 ///
-/// [AgUiChatDiscussion] places it above the input on its own (`showActivityIndicator`); it is public for layouts that put it
-/// elsewhere.
+/// [AgUiChatDiscussion] places it above the input, by default; it is public for layouts that put it elsewhere.
 class AgUiChatActivityIndicator extends StatefulWidget {
   const AgUiChatActivityIndicator({super.key, required this.activity, this.style = const AgUiChatActivityStyle(), this.builder});
 
@@ -123,6 +128,8 @@ class AgUiChatActivityIndicator extends StatefulWidget {
 
 class _AgUiChatActivityIndicatorState extends State<AgUiChatActivityIndicator> {
   Timer? _timer;
+  Timer? _clock;
+  DateTime? _since;
   bool _due = false;
 
   @override
@@ -143,9 +150,20 @@ class _AgUiChatActivityIndicatorState extends State<AgUiChatActivityIndicator> {
     if (busy == wasBusy) return;
     _timer?.cancel();
     _timer = null;
+    _clock?.cancel();
+    _clock = null;
     if (!busy) {
       _due = false;
+      _since = null;
       return;
+    }
+
+    _since = clock.now();
+    // The time shown moves on every second while it works.
+    if (widget.style.showElapsed) {
+      _clock = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted && _due) setState(() {});
+      });
     }
 
     if (widget.style.delay <= Duration.zero) {
@@ -163,7 +181,17 @@ class _AgUiChatActivityIndicatorState extends State<AgUiChatActivityIndicator> {
   @override
   void dispose() {
     _timer?.cancel();
+    _clock?.cancel();
     super.dispose();
+  }
+
+  /// "12 s", "2 min 41 s", "1 h 05 min".
+  static String elapsedText(Duration d) {
+    final seconds = d.inSeconds;
+    if (seconds < 60) return '$seconds s';
+    final minutes = seconds ~/ 60;
+    if (minutes < 60) return '$minutes min ${seconds % 60} s';
+    return '${minutes ~/ 60} h ${(minutes % 60).toString().padLeft(2, '0')} min';
   }
 
   @override
@@ -177,6 +205,8 @@ class _AgUiChatActivityIndicatorState extends State<AgUiChatActivityIndicator> {
     final color = style.color ?? theme.colorScheme.primary;
     final textStyle = style.textStyle ?? theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final text = style.labelOf(activity);
+    final since = _since;
+    final elapsed = style.showElapsed && since != null ? elapsedText(clock.now().difference(since)) : null;
     // People who asked their system for less motion get a still mark.
     final animation = (MediaQuery.maybeOf(context)?.disableAnimations ?? false) ? AgUiChatActivityAnimation.none : style.animation;
 
@@ -192,6 +222,12 @@ class _AgUiChatActivityIndicatorState extends State<AgUiChatActivityIndicator> {
             if (style.showLabel) ...[
               const SizedBox(width: 8),
               Flexible(child: ExcludeSemantics(child: Text(text, style: textStyle, maxLines: 1, overflow: TextOverflow.ellipsis))),
+            ],
+            if (elapsed != null) ...[
+              const SizedBox(width: 8),
+              ExcludeSemantics(
+                child: Text(elapsed, key: const ValueKey('ag-chat-activity-elapsed'), style: textStyle?.copyWith(color: textStyle.color?.withValues(alpha: 0.7), fontFeatures: const [FontFeature.tabularFigures()])),
+              ),
             ],
           ],
         ),
