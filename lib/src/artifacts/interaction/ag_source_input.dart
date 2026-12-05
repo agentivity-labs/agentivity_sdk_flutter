@@ -10,6 +10,7 @@ import '../shell/ag_artifact_card.dart';
 import '../theme/ag_artifacts_theme.dart';
 import '../../client/app_client/domain/typed_value.dart';
 import 'ag_submit.dart';
+import '../../ag_ui/panels/chat/web_drop.dart';
 
 /// Document / link / pasted-text intake widget.
 ///
@@ -78,6 +79,7 @@ class _AgSourceInputState extends State<AgSourceInput> {
   @override
   void initState() {
     super.initState();
+    takeWebDrops();
     final raw = widget.props['sources'];
     final picked = raw is List ? _Source.values.where((s) => raw.contains(s.name)).toList() : <_Source>[];
     _sources = picked.isEmpty ? _Source.values.toList() : picked;

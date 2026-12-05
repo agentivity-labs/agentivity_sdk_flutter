@@ -11,6 +11,7 @@ import 'package:record/record.dart';
 import 'package:super_clipboard/super_clipboard.dart';
 
 import '../../theme/ag_theme_data.dart';
+import 'web_drop.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Attachment model
@@ -260,6 +261,7 @@ class _AgUiChatInputState extends State<AgUiChatInput> with SingleTickerProvider
   @override
   void initState() {
     super.initState();
+    takeWebDrops();
     if (widget.controller == null) {
       _ctrl = TextEditingController();
       _ownsController = true;
