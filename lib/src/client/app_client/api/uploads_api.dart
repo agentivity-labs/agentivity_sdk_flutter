@@ -1,4 +1,6 @@
 import 'dart:typed_data';
+import '../domain/file_models.dart';
+import '../domain/typed_value.dart';
 
 import 'package:dio/dio.dart';
 
@@ -13,6 +15,18 @@ class UploadedFile {
   final String name;
   final String mimeType;
   final int size;
+
+  /// Whether it is a photo or a picture.
+  bool get isImage => mimeType.toLowerCase().startsWith('image/');
+
+  /// The file as the platform names it: a file of the uploads.
+  FileRef toFileRef() => FileRef(id: fileId, area: 'uploads', name: name, mimeType: mimeType, sizeBytes: size);
+
+  /// The file as an image: what a question asking for a photo, or a photo sent, is answered with.
+  ImageRef toImageRef() => ImageRef(id: fileId, fileName: name, mimeType: mimeType, fileSizeBytes: size);
+
+  /// The file as a value of its own type, as the platform takes one a person gives: a photo is an image, anything else a file.
+  TypedValue toTypedValue() => isImage ? TypedValue.image(toImageRef()) : TypedValue.file(toFileRef());
 }
 
 /// Hands a file to the platform for a run to read later (a CV, a contract…). The file is stored

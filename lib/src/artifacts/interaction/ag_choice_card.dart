@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../shell/ag_artifact_card.dart';
 import '../shell/ag_artifact_image.dart';
 import '../theme/ag_artifacts_theme.dart';
+import '../../client/app_client/domain/typed_value.dart';
+import 'ag_submit.dart';
 
 /// Single or multi-select choice widget.
 ///
@@ -75,10 +77,9 @@ class _AgChoiceCardState extends State<AgChoiceCard> {
   }
 
   void _submit() {
-    final onSubmit = widget.props['__onSubmit'] as Function?;
-    if (onSubmit == null || _submitted || _selected.isEmpty) return;
+    if (widget.props['__onSubmit'] == null || _submitted || _selected.isEmpty) return;
 
-    final labels = _selected
+    final chosen = _selected
         .map((id) {
           final opt = _options.firstWhere(
             (o) => o['id'] == id,
@@ -86,10 +87,14 @@ class _AgChoiceCardState extends State<AgChoiceCard> {
           );
           return opt['label'] as String? ?? id;
         })
-        .join(', ');
+        .toList();
+    final labels = chosen.join(', ');
 
     setState(() => _submitted = true);
-    onSubmit('Choice: $labels');
+    // The option chosen; several chosen are a list of them.
+    final multiple = widget.props['multiple'] == true;
+    final id = (widget.props['id'] as String?)?.trim();
+    agSubmit(widget.props, 'Choice: $labels', TypedValues.of({id == null || id.isEmpty ? 'choice' : id: multiple ? TypedValue.textList(chosen) : TypedValue.choice(chosen.first)}));
   }
 
   @override

@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 
 import '../shell/ag_artifact_card.dart';
 import '../theme/ag_artifacts_theme.dart';
+import '../../client/app_client/domain/typed_value.dart';
+import 'ag_submit.dart';
 
 /// Multi-question form widget.
 ///
@@ -29,11 +31,11 @@ import '../theme/ag_artifacts_theme.dart';
 ///
 /// `type` is `'text'` (default), `'multiline'` (a longer free answer), `'date'` (a native date picker —
 /// always use this for a question about a date, never a free-text field), `'number'`, `'boolean'`
-/// (Yes/No), `'choice'` (one of `options`, as buttons), or `'file'` (one or several files, picked and uploaded through
-/// `props['__upload']`; answered with their names and ids: `IMG_1.jpg [3f2a…], IMG_2.jpg [9c1d…]`).
+/// (Yes/No), `'choice'` (one of `options`, as buttons), `'file'` or `'files'` (one or several files), `'image'` or
+/// `'images'` (one or several photos), picked and uploaded through `props['__upload']`.
 ///
-/// When submitted, calls `props['__onSubmit']` with a structured text response — a boolean answer reads
-/// as "Yes"/"No", a date answer as its ISO date (`2027-07-01`):
+/// When submitted, it answers with the values, each under the `id` of its question and of the type it asks (a number, a
+/// yes/no, a day, a file, an image…: see [agSubmit]), and with the text the person reads in the conversation:
 /// ```
 /// • Destination → Barcelona
 /// • Departure date → 2027-07-01
@@ -49,7 +51,7 @@ class AgQuestionForm extends StatefulWidget {
   State<AgQuestionForm> createState() => _AgQuestionFormState();
 }
 
-enum _QuestionType { text, multiline, date, number, boolean, choice, file }
+enum _QuestionType { text, multiline, date, number, boolean, choice, file, files, image, images }
 
 _QuestionType _typeOf(Map<String, dynamic> q) => switch (q['type']) {
   'multiline' => _QuestionType.multiline,
@@ -58,6 +60,9 @@ _QuestionType _typeOf(Map<String, dynamic> q) => switch (q['type']) {
   'boolean' => _QuestionType.boolean,
   'choice' => _QuestionType.choice,
   'file' => _QuestionType.file,
+  'files' => _QuestionType.files,
+  'image' => _QuestionType.image,
+  'images' => _QuestionType.images,
   _ =>
     _QuestionType
         .text, // covers 'text' and anything an older/unknown SDK might send.
@@ -130,7 +135,10 @@ class _AgQuestionFormState extends State<AgQuestionForm> {
       setState(() => _uploadProblem = 'Files cannot be sent from here.');
       return;
     }
-    final picked = await FilePicker.pickFiles(allowMultiple: true, withData: true);
+    // One file or one photo replaces the one given; several are added to.
+    final several = _types[i] == _QuestionType.files || _types[i] == _QuestionType.images;
+    final photos = _types[i] == _QuestionType.image || _types[i] == _QuestionType.images;
+    final picked = await FilePicker.pickFiles(allowMultiple: several, withData: true, type: photos ? FileType.image : FileType.any);
     if (picked == null || !mounted) return;
     setState(() {
       _uploading = i;
@@ -142,7 +150,7 @@ class _AgQuestionFormState extends State<AgQuestionForm> {
         if (bytes == null) continue;
         final kept = await upload(file.name, bytes);
         if (!mounted) return;
-        setState(() => (_files[i] ??= []).add(kept));
+        setState(() => several ? (_files[i] ??= []).add(kept) : _files[i] = [kept]);
       }
     } on Object catch (error) {
       if (mounted) setState(() => _uploadProblem = 'A file could not be sent: $error');
@@ -164,29 +172,64 @@ class _AgQuestionFormState extends State<AgQuestionForm> {
     });
   }
 
-  // What a file question answers: the names of its files with their ids, which the step reads.
+  // What a file question says it was answered with: the names of its files (the files themselves go as values).
   String? _answerOf(int i) {
     final files = _files[i] ?? const <UploadedFile>[];
-    return files.isEmpty ? null : files.map((f) => '${f.name} [${f.fileId}]').join(', ');
+    return files.isEmpty ? null : files.map((f) => f.name).join(', ');
   }
 
   void _submit() {
-    final onSubmit = widget.props['__onSubmit'] as Function?;
-    if (onSubmit == null || _submitted) return;
+    if (widget.props['__onSubmit'] == null || _submitted) return;
 
+    // What the person reads in the conversation, and the values the step that asked is given, each of the type its question asks.
     final lines = <String>[];
+    final values = <String, TypedValue>{};
     for (var i = 0; i < _questions.length; i++) {
       final label = _questions[i]['label'] as String? ?? 'Q${i + 1}';
+      final id = (_questions[i]['id'] as String?)?.trim();
+      final name = id == null || id.isEmpty ? 'q${i + 1}' : id;
       final answer = (_answers[i] ?? _controllers[i].text).trim();
-      if (answer.isNotEmpty) {
-        lines.add('• $label → $answer');
+      if (answer.isEmpty) continue;
+      final files = _files[i] ?? const <UploadedFile>[];
+      final TypedValue? value;
+      switch (_types[i]) {
+        case _QuestionType.number:
+          final number = num.tryParse(answer.replaceAll(',', '.'));
+          if (number == null) {
+            setState(() => _uploadProblem = '"$label" asks for a number.');
+            return;
+          }
+          value = TypedValue.number(number);
+        case _QuestionType.boolean:
+          value = TypedValue.boolean(answer.toLowerCase() == 'yes');
+        case _QuestionType.date:
+          final day = CalendarDay.tryParse(answer);
+          value = day == null ? null : TypedValue.date(day);
+        case _QuestionType.choice:
+          value = TypedValue.choice(answer);
+        case _QuestionType.file:
+          value = files.isEmpty ? null : TypedValue.file(files.first.toFileRef());
+        case _QuestionType.files:
+          value = TypedValue.files(files.map((f) => f.toFileRef()));
+        case _QuestionType.image:
+          value = files.isEmpty ? null : TypedValue.image(files.first.toImageRef());
+        case _QuestionType.images:
+          value = TypedValue.images(files.map((f) => f.toImageRef()));
+        case _QuestionType.text || _QuestionType.multiline:
+          value = TypedValue.text(answer);
       }
+      final shown = files.isNotEmpty ? files.map((f) => f.name).join(', ') : answer;
+      lines.add('• $label → $shown');
+      if (value != null) values[name] = value;
     }
 
     if (lines.isEmpty) return;
 
-    setState(() => _submitted = true);
-    onSubmit(lines.join('\n'));
+    setState(() {
+      _submitted = true;
+      _uploadProblem = null;
+    });
+    agSubmit(widget.props, lines.join('\n'), TypedValues.of(values));
   }
 
   InputDecoration _decoration(
@@ -249,7 +292,7 @@ class _AgQuestionFormState extends State<AgQuestionForm> {
     }
 
     switch (_types[i]) {
-      case _QuestionType.file:
+      case _QuestionType.file || _QuestionType.files || _QuestionType.image || _QuestionType.images:
         final files = _files[i] ?? const <UploadedFile>[];
         final busy = _uploading == i;
         return Column(

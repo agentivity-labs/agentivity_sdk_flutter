@@ -1,6 +1,7 @@
 import '../../../artifacts/interaction/ag_unknown_choices.dart';
 import 'dart:typed_data';
 
+import '../../../client/app_client/domain/typed_value.dart';
 import 'package:flutter/material.dart';
 
 import '../../../client/app_client/agentivity_client.dart';
@@ -164,7 +165,9 @@ class AgUiChatDiscussion extends StatefulWidget {
   /// `'widget'` when it was submitted through an interaction widget (ChoiceCard,
   /// QuestionForm…). Forward it to the backend so widget-sourced responses are stored
   /// for history but not rendered as a redundant user bubble.
-  final Future<void> Function(ChatHilGate gate, String text, String source)? onHilResponse;
+  /// [values] are the values of an answer given by a widget, each with its type (a photo, a number…): pass them on to
+  /// `client.runs.submitHilResponse(values: …)`, which gives them to the step that asked as they are.
+  final Future<void> Function(ChatHilGate gate, String text, String source, [TypedValues? values])? onHilResponse;
 
   /// Lets an interactive widget hand a file to the platform — a `SourceInput` upload. Left out, the [client]'s own uploads are
   /// used, so any app shows a card and takes a file with nothing to wire: give this only to upload somewhere else.
@@ -481,17 +484,17 @@ class _AgUiChatDiscussionState extends State<AgUiChatDiscussion> {
     widget.controller.dismissConversationEnd();
   }
 
-  Future<void> _submitHilResponse(String text, {String source = 'text'}) async {
+  Future<void> _submitHilResponse(String text, {String source = 'text', TypedValues? values}) async {
     final trimmed = text.trim();
     final gate = widget.controller.pendingHilGate;
-    if (trimmed.isEmpty || gate == null || _submittingGate == gate.requestId) return;
+    if ((trimmed.isEmpty && (values == null || values.isEmpty)) || gate == null || _submittingGate == gate.requestId) return;
     _inputController.clear();
     setState(() => _submittingGate = gate.requestId);
     try {
       // The server adds the user's response to the thread and echoes it back
       // via CHAT_MESSAGE_RECEIVED(role=user) SSE — no local optimistic add needed.
       // (Widget-sourced responses are flagged so the echo is not rendered.)
-      await widget.onHilResponse?.call(gate, trimmed, source);
+      await widget.onHilResponse?.call(gate, trimmed, source, values);
       // Only the gate that was just answered: the response can return after the run has already reached its NEXT
       // gate (the reply request resolves once the run suspends again), and clearing unconditionally wiped that new question.
       if (widget.controller.pendingHilGate?.requestId == gate.requestId) {
@@ -550,9 +553,9 @@ class _AgUiChatDiscussionState extends State<AgUiChatDiscussion> {
             enabled: isActiveWidget,
             onUploadFile: widget._upload,
             onWidgetSubmit: isActiveWidget && widget.onHilResponse != null
-                ? (response) {
+                ? (response, [values]) {
                     final gate = widget.controller.pendingHilGate;
-                    if (gate != null) _submitHilResponse(response, source: 'widget');
+                    if (gate != null) _submitHilResponse(response, source: 'widget', values: values);
                   }
                 : null,
             showSpeakerLabel: widget.showSpeakerLabels,
@@ -680,7 +683,7 @@ class _MessageBubble extends StatelessWidget {
   final ChatMessage message;
   final AgThemeData theme;
   final AgUiWidgetRegistry? widgetRegistry;
-  final void Function(String response)? onWidgetSubmit;
+  final void Function(String response, [TypedValues? values])? onWidgetSubmit;
 
   /// Lets an interactive widget hand a file to the platform (a `SourceInput` upload); injected as `__upload`.
   final Future<UploadedFile> Function(String fileName, Uint8List bytes)? onUploadFile;

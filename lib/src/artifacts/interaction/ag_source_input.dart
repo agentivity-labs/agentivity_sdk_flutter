@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:desktop_drop/desktop_drop.dart';
@@ -9,6 +8,8 @@ import 'package:flutter/material.dart';
 import '../../client/app_client/api/uploads_api.dart';
 import '../shell/ag_artifact_card.dart';
 import '../theme/ag_artifacts_theme.dart';
+import '../../client/app_client/domain/typed_value.dart';
+import 'ag_submit.dart';
 
 /// Document / link / pasted-text intake widget.
 ///
@@ -25,16 +26,10 @@ import '../theme/ag_artifacts_theme.dart';
 /// }
 /// ```
 ///
-/// It only *collects* — it never reads a document itself. When submitted, it calls `props['__onSubmit']`
-/// with one small JSON envelope, so a workflow or agent can branch on `kind` (a scrape node for a link, a
-/// document-extraction node for a file, the text as is) without guessing what it was handed:
-/// ```
-/// {"kind":"file","fileId":"…","name":"resume.pdf","mime":"application/pdf","size":84012}
-/// {"kind":"url","url":"https://…"}
-/// {"kind":"text","content":"…"}
-/// ```
-/// A file is uploaded to the platform first through `props['__upload']` (the chat injects it from
-/// `onUploadFile`); the reply carries only its `fileId`. Mirrors the React `SourceInput`.
+/// It only *collects* — it never reads a document itself. When submitted, it answers with one value under its `id`
+/// (`source` when it has none), of the type of what was given: a photo an image (ImageRef), a document a file (FileRef), a
+/// link or a pasted text a text. A file is uploaded to the platform first through `props['__upload']` (the chat injects it
+/// from `onUploadFile`). Mirrors the React `SourceInput`.
 class AgSourceInput extends StatefulWidget {
   const AgSourceInput({super.key, required this.props});
 
@@ -142,9 +137,9 @@ class _AgSourceInputState extends State<AgSourceInput> {
   };
 
   Future<void> _submit() async {
-    final onSubmit = widget.props['__onSubmit'] as Function?;
-    if (onSubmit == null || _submitted || _uploading || !_ready) return;
-    final Map<String, Object> envelope;
+    if (widget.props['__onSubmit'] == null || _submitted || _uploading || !_ready) return;
+    // What was given, as a value of its own type: a photo an image, a document a file, a link or a pasted text a text.
+    final TypedValue given;
     final String note;
     switch (_source) {
       case _Source.upload:
@@ -159,7 +154,7 @@ class _AgSourceInputState extends State<AgSourceInput> {
         });
         try {
           final uploaded = await upload(_fileName!, _fileBytes!);
-          envelope = {'kind': 'file', 'fileId': uploaded.fileId, 'name': uploaded.name, 'mime': uploaded.mimeType, 'size': uploaded.size};
+          given = uploaded.toTypedValue();
           note = '${uploaded.name} · ${_formatSize(uploaded.size)}';
         } catch (e) {
           if (mounted) {
@@ -174,18 +169,19 @@ class _AgSourceInputState extends State<AgSourceInput> {
         setState(() => _uploading = false);
       case _Source.url:
         final value = _url.text.trim();
-        envelope = {'kind': 'url', 'url': value};
+        given = TypedValue.text(value);
         note = value;
       case _Source.paste:
         final value = _paste.text.trim();
-        envelope = {'kind': 'text', 'content': value};
+        given = TypedValue.text(value);
         note = 'Pasted text · ${value.length} characters';
     }
     setState(() {
       _submitted = true;
       _sentNote = note;
     });
-    onSubmit(jsonEncode(envelope));
+    final id = (widget.props['id'] as String?)?.trim();
+    agSubmit(widget.props, note, TypedValues.of({id == null || id.isEmpty ? 'source' : id: given}));
   }
 
   InputDecoration _decoration(ColorScheme cs, {String? hint}) => InputDecoration(

@@ -197,6 +197,7 @@ export 'src/client/app_client/domain/team_definition_models.dart';
 export 'src/client/app_client/domain/icon_catalog_models.dart';
 export 'src/client/app_client/domain/team_folder_models.dart';
 export 'src/client/app_client/domain/workflow_annotation_palette.dart';
+export 'src/client/app_client/domain/typed_value.dart';
 export 'src/client/app_client/domain/workflow_argument_type.dart';
 export 'src/client/app_client/domain/workflow_models.dart';
 export 'src/client/app_client/domain/workflow_graph_models.dart';

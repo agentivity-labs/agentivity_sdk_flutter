@@ -1,4 +1,5 @@
 
+import '../domain/typed_value.dart';
 import 'package:dio/dio.dart';
 
 import '../../core/api_contract.dart';
@@ -29,6 +30,9 @@ class RunsApi {
     /// Files sent with this turn, by their id (as `client.files.upload` gives them), 20 at most: the photos of a conversation, a
     /// PDF. An agent is given them numbered and named, every member of a team too, a workflow in its file input.
     List<String>? files,
+    /// Values sent with this turn, each with its type (a photo, a number…): an agent is given them as they are, every member of a
+    /// team too.
+    TypedValues? values,
   }) async {
     final normalizedEntityId = _c.requireNormalizedId(entityId, label: 'Entity id');
     final body = <String, dynamic>{
@@ -39,6 +43,7 @@ class RunsApi {
       if (maxAgentIterations != null) 'maxAgentIterations': maxAgentIterations,
       if (images != null && images.isNotEmpty) 'images': images,
       if (files != null && files.isNotEmpty) 'files': files,
+      if (values != null && values.isNotEmpty) 'values': values.toJson(),
     };
     final response = await _c.post<Map<String, dynamic>>(
       AgentivityHttpCore.v1('/executions'),
@@ -87,6 +92,8 @@ class RunsApi {
   /// (chat, form, widget…). Several questions can wait at once: the one answered is named, and the platform takes up
   /// again the run that asked it. The answer is kept in the conversation the question was asked in; [source] is
   /// `'widget'` when a widget gave it (the widget shows the answer itself, so the chat does not show it again).
+  /// [values] are the values of the answer, each with its type (a photo, a number…): the step that asked is given them as they
+  /// are; [response] then only says them, and may be empty.
   Future<HilRespondResult> submitHilResponse({
     required String executionId,
     required String requestId,
@@ -94,12 +101,19 @@ class RunsApi {
     String? source,
     /// For an approval answered in one click: `approved` or `rejected`.
     String? outcome,
+    TypedValues? values,
   }) async {
     final normalizedExecution = _c.requireNormalizedId(executionId, label: 'Execution id');
     final normalizedRequest = _c.requireNormalizedId(requestId, label: 'Request id');
     final result = await _c.post<Map<String, dynamic>>(
       AgentivityHttpCore.v1('/executions/$normalizedExecution/respond'),
-      data: <String, dynamic>{'requestId': normalizedRequest, 'response': response, if (source != null) 'source': source, if (outcome != null) 'outcome': outcome},
+      data: <String, dynamic>{
+        'requestId': normalizedRequest,
+        if (response.trim().isNotEmpty) 'response': response,
+        if (source != null) 'source': source,
+        if (outcome != null) 'outcome': outcome,
+        if (values != null && values.isNotEmpty) 'values': values.toJson(),
+      },
     );
     return HilRespondResult.fromJson(result.data ?? const <String, dynamic>{});
   }

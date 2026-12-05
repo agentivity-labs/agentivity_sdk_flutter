@@ -27,7 +27,7 @@ void main() {
         body: AgUiChatDiscussion(client: AgentivityPlatformClient(baseUrl: 'http://localhost:1'), 
           controller: controller,
           threadId: 't1',
-          onHilResponse: (gate, text, source) {
+          onHilResponse: (gate, text, source, [values]) {
             answers.add('${gate.requestId}:$text');
             return gate.requestId == 'q1' ? first.future : Future<void>.value();
           },

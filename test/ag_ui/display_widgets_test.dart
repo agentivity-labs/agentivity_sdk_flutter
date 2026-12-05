@@ -30,7 +30,7 @@ AgUiWidgetRegistry _registry() => AgUiWidgetRegistry(
       displayComponents: {'TripCover'},
     );
 
-Future<void> _pump(WidgetTester tester, ChatController controller, {Future<void> Function(ChatHilGate, String, String)? onHilResponse}) async {
+Future<void> _pump(WidgetTester tester, ChatController controller, {Future<void> Function(ChatHilGate, String, String, [TypedValues?])? onHilResponse}) async {
   await tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
@@ -91,7 +91,7 @@ void main() {
       controller.addMessage(threadId: 't1', message: _widgetMessage('m2', 'TripCover'));
 
       final answers = <String>[];
-      await _pump(tester, controller, onHilResponse: (gate, text, source) async => answers.add('${gate.requestId}:$text:$source'));
+      await _pump(tester, controller, onHilResponse: (gate, text, source, [values]) async => answers.add('${gate.requestId}:$text:$source'));
 
       expect(_wrapperOf(tester, 'choose'), (opacity: 1.0, ignoring: false));
       expect(_wrapperOf(tester, 'cover'), (opacity: 1.0, ignoring: false));

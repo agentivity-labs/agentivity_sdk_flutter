@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../shared/ag_calendar.dart';
 import '../shell/ag_artifact_card.dart';
 import '../theme/ag_artifacts_theme.dart';
+import '../../client/app_client/domain/typed_value.dart';
+import 'ag_submit.dart';
 
 /// Date or date-range picker widget.
 ///
@@ -55,15 +57,20 @@ class _AgDatePickerCardState extends State<AgDatePickerCard> {
   }
 
   void _submit() {
-    final onSubmit = widget.props['__onSubmit'] as Function?;
-    if (onSubmit == null || _submitted || _start == null) return;
+    if (widget.props['__onSubmit'] == null || _submitted || _start == null) return;
     final mode = widget.props['mode'] as String? ?? 'single';
+    final period = mode == 'range' && _end != null;
     final response =
-        mode == 'range' && _end != null
+        period
             ? 'Period: ${_fmt(_start!)} → ${_fmt(_end!)}'
             : 'Date: ${_fmt(_start!)}';
     setState(() => _submitted = true);
-    onSubmit(response);
+    // The days chosen, as days.
+    agSubmit(
+      widget.props,
+      response,
+      TypedValues.of(period ? {'start': TypedValue.date(CalendarDay.of(_start!)), 'end': TypedValue.date(CalendarDay.of(_end!))} : {'date': TypedValue.date(CalendarDay.of(_start!))}),
+    );
   }
 
   @override

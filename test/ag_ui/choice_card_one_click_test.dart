@@ -54,7 +54,7 @@ void main() {
             client: AgentivityPlatformClient(baseUrl: 'http://localhost:1'),
             controller: chat,
             widgetRegistry: AgArtifactsBundle.registry(),
-            onHilResponse: (gate, text, source) async => answers.add(text),
+            onHilResponse: (gate, text, source, [values]) async => answers.add(text),
           ),
         ),
       ),

@@ -11,11 +11,32 @@ enum WorkflowArgumentType {
   /// A reference, by id, to a workspace asset (a Data Table…) — the kind of asset travels in the
   /// input's UI metadata. Set by the platform's own nodes; not offered as a type for user-defined
   /// variables (so deliberately absent from [WorkflowArgumentTypes.primary]).
-  assetRef('AssetRef');
+  assetRef('AssetRef'),
+
+  /// Several images (an `{"images": [...]}` of [ImageRef]).
+  imagesRef('ImagesRef'),
+
+  /// A sound ([AudioRef]).
+  audioRef('AudioRef'),
+
+  /// A file of the workspace ([FileRef]).
+  fileRef('FileRef'),
+
+  /// Several files of the workspace (a list of [FileRef]).
+  filesRef('FilesRef'),
+
+  /// A day of the calendar, without a time.
+  date('Date'),
+
+  /// An instant: a day and a time, with its offset.
+  dateTime('DateTime');
 
   const WorkflowArgumentType(this.label);
 
   final String label;
+
+  /// The name the type is written with in a typed value (`imageref`, `datetime`), as the service writes it.
+  String get wireName => label.toLowerCase();
 
   static WorkflowArgumentType? parse(String? raw) {
     if (raw == null) {

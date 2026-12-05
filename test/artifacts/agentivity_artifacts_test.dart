@@ -332,6 +332,30 @@ void main() {
       expect(submitted, matches(RegExp(r'^• Departure date → \d{4}-\d{2}-\d{2}$')));
     });
 
+    testWidgets('a host that takes values is given each answer with the type its question asks', (tester) async {
+      TypedValues? values;
+      await tester.pumpWidget(_wrap(
+        AgQuestionForm(
+          props: {
+            'questions': [
+              {'id': 'platform', 'label': 'Platform', 'type': 'choice', 'options': ['LinkedIn', 'X']},
+              {'id': 'idea', 'label': 'Post idea', 'type': 'multiline'},
+            ],
+            '__onSubmit': (String value, [TypedValues? given]) => values = given,
+          },
+        ),
+      ));
+
+      await tester.tap(find.widgetWithText(OutlinedButton, 'X'));
+      await tester.enterText(find.byType(TextField), 'Batch roasting');
+      await tester.tap(find.byType(FilledButton));
+      await tester.pump();
+
+      expect(values!.choice('platform'), 'X');
+      expect(values!.text('idea'), 'Batch roasting');
+      expect(() => values!.number('platform'), throwsA(isA<TypedValueException>()));
+    });
+
     testWidgets('a number question only accepts digits', (tester) async {
       String? submitted;
       await tester.pumpWidget(_wrap(

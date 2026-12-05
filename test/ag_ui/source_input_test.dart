@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:agentivity_sdk/agentivity_sdk.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,22 +14,22 @@ void main() {
       expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
     });
 
-    testWidgets('a pasted text submits a {kind:text} envelope', (tester) async {
-      String? sent;
-      await tester.pumpWidget(_host({'title': 't', '__onSubmit': (String r) => sent = r}));
+    testWidgets('a pasted text answers with a text value', (tester) async {
+      TypedValues? sent;
+      await tester.pumpWidget(_host({'title': 't', '__onSubmit': (String r, [TypedValues? v]) => sent = v}));
       await tester.tap(find.text('Paste'));
       await tester.pump();
       await tester.enterText(find.byType(TextField), 'Jane Doe — Senior Backend Engineer');
       await tester.pump();
       await tester.tap(find.byType(FilledButton));
       await tester.pump();
-      expect(jsonDecode(sent!), {'kind': 'text', 'content': 'Jane Doe — Senior Backend Engineer'});
+      expect(sent!.text('source'), 'Jane Doe — Senior Backend Engineer');
       expect(find.textContaining('Sent — Pasted text'), findsOneWidget);
     });
 
     testWidgets('a link is only accepted when it is a valid http(s) URL', (tester) async {
-      String? sent;
-      await tester.pumpWidget(_host({'title': 't', '__onSubmit': (String r) => sent = r}));
+      TypedValues? sent;
+      await tester.pumpWidget(_host({'title': 't', '__onSubmit': (String r, [TypedValues? v]) => sent = v}));
       await tester.tap(find.text('Link'));
       await tester.pump();
       await tester.enterText(find.byType(TextField), 'not a url');
@@ -41,7 +39,7 @@ void main() {
       await tester.pump();
       await tester.tap(find.byType(FilledButton));
       await tester.pump();
-      expect(jsonDecode(sent!), {'kind': 'url', 'url': 'https://example.com/cv.pdf'});
+      expect(sent!.text('source'), 'https://example.com/cv.pdf');
     });
 
     testWidgets('sources limits the tabs; a single source shows no tab bar', (tester) async {

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../shell/ag_artifact_card.dart';
 import '../theme/ag_artifacts_theme.dart';
+import '../../client/app_client/domain/typed_value.dart';
+import 'ag_submit.dart';
 
 /// Star or scale rating widget.
 ///
@@ -34,8 +36,7 @@ class _AgRatingCardState extends State<AgRatingCard> {
   }
 
   void _submit() {
-    final onSubmit = widget.props['__onSubmit'] as Function?;
-    if (onSubmit == null || _submitted || _selected == null) return;
+    if (widget.props['__onSubmit'] == null || _submitted || _selected == null) return;
     final max = widget.props['max'] as int? ?? 5;
     final labels =
         (widget.props['labels'] as List?)?.map((e) => e.toString()).toList();
@@ -44,7 +45,7 @@ class _AgRatingCardState extends State<AgRatingCard> {
             ? ' — ${labels[_selected! - 1]}'
             : '';
     setState(() => _submitted = true);
-    onSubmit('Rating: $_selected/$max$label');
+    agSubmit(widget.props, 'Rating: $_selected/$max$label', TypedValues.of({'rating': TypedValue.number(_selected!)}));
   }
 
   @override

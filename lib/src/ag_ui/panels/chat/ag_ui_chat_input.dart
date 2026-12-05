@@ -527,13 +527,21 @@ class _AgUiChatInputState extends State<AgUiChatInput> with SingleTickerProvider
     });
   }
 
-  void _addDroppedFiles(List<DropItem> files) {
-    if (!mounted) return;
-    setState(() {
-      for (final f in files) {
-        _attachments.add(AgUiFileAttachment(path: f.path, name: f.name));
+  // A file dropped is read at once, as one picked: only bytes travel with a message (a path means nothing to the platform).
+  Future<void> _addDroppedFiles(List<DropItem> files) async {
+    final read = <AgUiInputAttachment>[];
+    for (final f in files) {
+      final bytes = await f.readAsBytes();
+      final extension = f.name.split('.').last.toLowerCase();
+      if (_imageExtensions.contains(extension)) {
+        final mimeExtension = extension == 'jpg' ? 'jpeg' : extension;
+        read.add(AgUiImageBytesAttachment(bytes: bytes, name: f.name, mimeType: 'image/$mimeExtension'));
+      } else {
+        read.add(AgUiFileBytesAttachment(bytes: bytes, name: f.name, mimeType: _documentTypes[extension]));
       }
-    });
+    }
+    if (!mounted) return;
+    setState(() => _attachments.addAll(read));
   }
 
   void _removeAttachment(int index) => setState(() => _attachments.removeAt(index));

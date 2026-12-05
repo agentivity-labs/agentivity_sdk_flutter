@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../shell/ag_artifact_card.dart';
 import '../theme/ag_artifacts_theme.dart';
+import '../../client/app_client/domain/typed_value.dart';
+import 'ag_submit.dart';
 
 /// Confirmation / approval card.
 ///
@@ -30,10 +32,9 @@ class _AgConfirmCardState extends State<AgConfirmCard> {
   String? _choice;
 
   void _choose(String value) {
-    final onSubmit = widget.props['__onSubmit'] as Function?;
-    if (onSubmit == null || _choice != null) return;
+    if (widget.props['__onSubmit'] == null || _choice != null) return;
     setState(() => _choice = value);
-    onSubmit(value);
+    agSubmit(widget.props, value, TypedValues.of({'confirmed': TypedValue.boolean(value == (widget.props['confirmLabel'] as String? ?? 'Confirm'))}));
   }
 
   @override

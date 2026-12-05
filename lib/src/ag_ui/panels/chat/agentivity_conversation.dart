@@ -3,6 +3,7 @@ import 'dart:async';
 import '../../../client/app_client/agentivity_client.dart';
 import '../../../client/app_client/domain/chat_models.dart' show ThreadAuthorType;
 import '../../../client/app_client/domain/desk_models.dart';
+import '../../../client/app_client/domain/typed_value.dart';
 import '../../../client/core/api_contract.dart';
 import '../../connectors/agentivity_run_stream.dart';
 import '../../protocol/ag_ui_protocol.dart';
@@ -100,10 +101,11 @@ class AgentivityConversation implements IChatProvider {
   }
 
   /// Answers the question [gate] of the conversation.
-  Future<void> answer(ChatHilGate gate, String text, String source) async {
+  /// [values] are those of an answer a widget gave, each with its type.
+  Future<void> answer(ChatHilGate gate, String text, String source, [TypedValues? values]) async {
     final id = executionId;
     if (id == null) return;
-    await client.runs.submitHilResponse(executionId: id, requestId: gate.requestId, response: text, source: source);
+    await client.runs.submitHilResponse(executionId: id, requestId: gate.requestId, response: text, source: source, values: values);
   }
 
   void _follow(String streamUrl) {

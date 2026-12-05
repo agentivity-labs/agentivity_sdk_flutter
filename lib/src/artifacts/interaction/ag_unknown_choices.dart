@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../client/app_client/domain/typed_value.dart';
+import 'ag_submit.dart';
 
 /// What stands in for a custom widget this app does not have, when an agent uses one to ask something: an app may register its own
 /// picture of it, but an agent's question must never silently vanish. Any list of items in the props is shown as options, each with
@@ -48,10 +50,9 @@ class _AgUnknownChoicesState extends State<AgUnknownChoices> {
   String? _chosen;
 
   void _choose(String name) {
-    final onSubmit = widget.props['__onSubmit'] as Function?;
-    if (onSubmit == null || _chosen != null) return;
+    if (widget.props['__onSubmit'] == null || _chosen != null) return;
     setState(() => _chosen = name);
-    onSubmit('Choice: $name');
+    agSubmit(widget.props, 'Choice: $name', TypedValues.of({'choice': TypedValue.choice(name)}));
   }
 
   @override
