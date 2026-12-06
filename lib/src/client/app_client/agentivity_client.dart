@@ -32,6 +32,7 @@ export 'api/agentic_folders_api.dart';
 export 'api/data_tables_api.dart';
 export 'api/icons_api.dart';
 export 'api/workspace_sleep_api.dart';
+export 'workspace_sleep_follower.dart';
 
 /// Lightweight Agentivity client intended for publication on pub.dev.
 ///
