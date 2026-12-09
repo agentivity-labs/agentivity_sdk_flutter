@@ -1,3 +1,4 @@
+import '../../../artifacts/interaction/ag_unknown_ask.dart';
 import '../../../artifacts/interaction/ag_unknown_choices.dart';
 import 'dart:typed_data';
 
@@ -707,6 +708,9 @@ class _MessageBubble extends StatelessWidget {
   /// Flutter to dispose the old Element (and its State — the typed answer's
   /// TextEditingControllers) and mount a fresh one, so the answer text
   /// silently disappeared right when the form flipped to read-only.
+  // A widget this app does not have, on the question waiting for an answer: what it says and a field to answer, never nothing.
+  Widget? _unknownAsk(String type, Map<String, dynamic> props) => enabled && props['__onSubmit'] != null ? AgUnknownAsk(type: type, props: props) : null;
+
   Widget _dimIfDisabled(Widget built, String component, [Map<String, dynamic>? props]) {
     final live = enabled || (widgetRegistry?.isDisplay(component, props) ?? false);
     return IgnorePointer(
@@ -789,7 +793,7 @@ class _MessageBubble extends StatelessWidget {
                       if (onWidgetSubmit != null) '__onSubmit': onWidgetSubmit,
                       if (onUploadFile != null) '__upload': onUploadFile,
                     };
-                    final built = widgetRegistry!.build(context, block.type, props) ?? AgUnknownChoices.fromProps(props);
+                    final built = widgetRegistry!.build(context, block.type, props) ?? AgUnknownChoices.fromProps(props) ?? _unknownAsk(block.type, props);
                     if (built == null) return const SizedBox.shrink();
                     return Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: _dimIfDisabled(built, block.type, block.widgetProps));
                   },
@@ -816,7 +820,7 @@ class _MessageBubble extends StatelessWidget {
         if (onWidgetSubmit != null) '__onSubmit': onWidgetSubmit,
         if (onUploadFile != null) '__upload': onUploadFile,
       };
-      final built = widgetRegistry!.build(context, widgetType, props) ?? AgUnknownChoices.fromProps(props);
+      final built = widgetRegistry!.build(context, widgetType, props) ?? AgUnknownChoices.fromProps(props) ?? _unknownAsk(widgetType, props);
       if (built != null) {
         final label = _speakerLabel(context);
         return Padding(
