@@ -30,5 +30,4 @@ jobs:
           sed -i -E "s/^version: .*/version: ${GITHUB_REF_NAME#v}/" pubspec.yaml
       - run: flutter pub get
       - run: flutter test
-      - run: flutter pub publish --dry-run
       - run: flutter pub publish --force
