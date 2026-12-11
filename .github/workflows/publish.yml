@@ -26,7 +26,8 @@ jobs:
           flutter-version: '3.47.2'
           cache: true
       - name: Version from the tag
-        run: sed -i -E "s/^version: .*/version: ${GITHUB_REF_NAME#v}/" pubspec.yaml
+        run: |
+          sed -i -E "s/^version: .*/version: ${GITHUB_REF_NAME#v}/" pubspec.yaml
       - run: flutter pub get
       - run: flutter test
       - run: flutter pub publish --dry-run
