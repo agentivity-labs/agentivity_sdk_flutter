@@ -1,0 +1,33 @@
+# A version tag (v0.1.187…) publishes the SDK on pub.dev under that version, the same number as the Agentivity release it
+# goes with: the tag says the version, pubspec.yaml follows it for the publication. pub.dev trusts this workflow (automated
+# publishing, OIDC, tag pattern v{{version}} set on the package's admin page): no token is kept. pub.dev wants the very first
+# version uploaded by hand (dart pub publish); every later one comes from here.
+name: Publish to pub.dev
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: pub.dev
+    steps:
+      - uses: actions/checkout@v4
+      # Gives pub the OIDC token of this run.
+      - uses: dart-lang/setup-dart@v1
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.2'
+          cache: true
+      - name: Version from the tag
+        run: sed -i -E "s/^version: .*/version: ${GITHUB_REF_NAME#v}/" pubspec.yaml
+      - run: flutter pub get
+      - run: flutter test
+      - run: flutter pub publish --dry-run
+      - run: flutter pub publish --force
