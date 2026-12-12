@@ -6,6 +6,7 @@ import '../../core/api_contract.dart';
 import '../../core/http_core.dart';
 import '../domain/entity_models.dart';
 import '../domain/execution_status_models.dart';
+import '../domain/execution_list_models.dart';
 import '../../core/streaming_request.dart';
 
 /// Execution lifecycle endpoints: start, questions to a person, and SSE streams.
@@ -130,6 +131,42 @@ class RunsApi {
       AgentivityHttpCore.v1('/runs/$normalizedRunId'),
     );
     return AgentRunStatusResponse.fromJson(response.data ?? const <String, dynamic>{});
+  }
+
+  // ---------------------------------------------------------------------------
+  // Executions, filtered — GET /api/v1/executions?state=&entity=&userId=&keyId=&from=&to=&skip=&take=
+  // ---------------------------------------------------------------------------
+
+  /// The executions the caller may see, newest first, a page at a time: by state, by agent/team/workflow ([entityId]), by the user
+  /// of a key who started them ([userId], with [keyId]), by when they were started ([from] included, [to] excluded). Each says who
+  /// started it, the question it waits on and its conversations (`channels['chat']`). A user of a key only ever sees their own.
+  Future<ExecutionPage> listExecutions({
+    List<String>? states,
+    String? entityId,
+    String? userId,
+    String? keyId,
+    DateTime? from,
+    DateTime? to,
+    int? skip,
+    int? take,
+  }) async {
+    String? trimmed(String? v) => v != null && v.trim().isNotEmpty ? v.trim() : null;
+    final query = <String, dynamic>{
+      if (states != null && states.isNotEmpty) 'state': states,
+      if (trimmed(entityId) != null) 'entity': trimmed(entityId),
+      if (trimmed(userId) != null) 'userId': trimmed(userId),
+      if (trimmed(keyId) != null) 'keyId': trimmed(keyId),
+      if (from != null) 'from': from.toUtc().toIso8601String(),
+      if (to != null) 'to': to.toUtc().toIso8601String(),
+      if (skip != null) 'skip': skip,
+      if (take != null) 'take': take,
+    };
+    final response = await _c.get<Map<String, dynamic>>(
+      AgentivityHttpCore.v1('/executions'),
+      queryParameters: query,
+      options: Options(listFormat: ListFormat.multi),
+    );
+    return ExecutionPage.fromJson(response.data ?? const <String, dynamic>{});
   }
 
   // ---------------------------------------------------------------------------

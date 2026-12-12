@@ -203,6 +203,7 @@ export 'src/client/app_client/domain/workflow_argument_type.dart';
 export 'src/client/app_client/domain/workflow_models.dart';
 export 'src/client/app_client/domain/workflow_graph_models.dart';
 export 'src/client/app_client/domain/execution_status_models.dart';
+export 'src/client/app_client/domain/execution_list_models.dart';
 export 'src/client/app_client/domain/space_models.dart';
 export 'src/client/core/api_contract.dart';
 export 'src/client/core/http_core.dart';
