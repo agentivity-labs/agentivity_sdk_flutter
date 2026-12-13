@@ -13,7 +13,7 @@ import 'agentivity_client.dart';
 ///
 /// A workspace that never stops itself (installed by its owner) is not followed: [sleep] says so, and nothing more is asked.
 class WorkspaceSleepFollower extends ChangeNotifier {
-  WorkspaceSleepFollower(this._client, {this.onWoken, this.wakeByReload}) {
+  WorkspaceSleepFollower(this._client, {this.onWoken, this.wakeByReload, this.freshFor = const Duration(seconds: 20)}) {
     _client.http.dio.interceptors.add(_activity);
     Future.microtask(_read);
   }
@@ -35,6 +35,10 @@ class WorkspaceSleepFollower extends ChangeNotifier {
   /// Past the time, a little more before saying it sleeps: the server stops on its own clock, a moment after.
   static const _grace = Duration(seconds: 3);
 
+  /// An answer older than this is not trusted to say it sleeps: asked once more first (a tab in the background, whose timers the
+  /// browser slows, or answers that failed, would otherwise show it asleep while an execution holds it).
+  final Duration freshFor;
+
   WorkspaceSleep _sleep = WorkspaceSleep.never;
   bool _asleep = false;
   bool _waking = false;
@@ -43,6 +47,7 @@ class WorkspaceSleepFollower extends ChangeNotifier {
   Timer? _next;
   Timer? _fallsAsleep;
   Timer? _afterActivity;
+  DateTime? _answeredAt;
   bool _following = true;
   bool _closed = false;
 
@@ -112,6 +117,7 @@ class WorkspaceSleepFollower extends ChangeNotifier {
 
   void _follow(WorkspaceSleep sleep) {
     if (_closed) return;
+    _answeredAt = DateTime.now();
     _next?.cancel();
     _fallsAsleep?.cancel();
     _sleep = sleep;
@@ -125,12 +131,27 @@ class WorkspaceSleepFollower extends ChangeNotifier {
     final left = at?.difference(DateTime.now());
     _next = Timer(left != null && left <= _nearTheEnd ? _everyNearTheEnd : _every, () => unawaited(_read()));
     if (at != null && left != null) {
-      _fallsAsleep = Timer(left.isNegative ? _grace : left + _grace, _fallAsleep);
+      _fallsAsleep = Timer(left.isNegative ? _grace : left + _grace, () => unawaited(_fallAsleep()));
     }
   }
 
-  void _fallAsleep() {
+  Future<void> _fallAsleep() async {
     _next?.cancel();
+    final answeredAt = _answeredAt;
+    if (answeredAt == null || DateTime.now().difference(answeredAt) >= freshFor) {
+      // What it said last is old: asked once more. Held or put off since, it is followed again; not answering, it sleeps.
+      try {
+        final sleep = await _client.sleep.read();
+        final at = sleep.sleepsAt;
+        if (_closed || _asleep) return;
+        if (!sleep.sleeps || at == null || at.isAfter(DateTime.now())) {
+          _follow(sleep);
+          return;
+        }
+      } on Object {
+        if (_closed || _asleep) return;
+      }
+    }
     WorkspaceSleepGate.fallAsleep();
     _set(asleep: true, waking: false, wakeFailed: false);
   }

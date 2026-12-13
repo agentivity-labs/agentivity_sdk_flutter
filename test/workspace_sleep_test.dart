@@ -18,8 +18,59 @@ class _Counting implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+/// Answers each read of the sleep with the next of [answers] (the last one again once they are all given).
+class _Sleeps implements HttpClientAdapter {
+  _Sleeps(this.answers);
+
+  final List<String> answers;
+  int reads = 0;
+
+  @override
+  Future<ResponseBody> fetch(RequestOptions options, Stream<List<int>>? requestStream, Future<void>? cancelFuture) async {
+    final answer = answers[reads < answers.length ? reads : answers.length - 1];
+    reads++;
+    return ResponseBody.fromString(answer, 200, headers: {'content-type': ['application/json']});
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+String _sleepsIn(Duration left) {
+  final now = DateTime.now().toUtc();
+  return '{"sleeps":true,"sleepsAt":"${now.add(left).toIso8601String()}","now":"${now.toIso8601String()}","idleMinutes":10}';
+}
+
+const _held = '{"sleeps":true,"sleepsAt":null,"heldBy":"1 run(s) written as running","idleMinutes":10}';
+
 void main() {
   tearDown(WorkspaceSleepGate.wake);
+
+  test('an old answer is not enough to say it sleeps: asked again, held since, it stays awake', () async {
+    final adapter = _Sleeps([_sleepsIn(const Duration(milliseconds: 100)), _held]);
+    final client = AgentivityClient(dio: Dio(BaseOptions(baseUrl: 'https://acme.agentivity.app/'))..httpClientAdapter = adapter, baseUrl: 'https://acme.agentivity.app/');
+    final follower = WorkspaceSleepFollower(client, freshFor: Duration.zero);
+    addTearDown(follower.dispose);
+
+    await Future<void>.delayed(const Duration(seconds: 4));
+
+    expect(adapter.reads, 2, reason: 'asked once more at the time it was to sleep');
+    expect(follower.asleep, isFalse);
+    expect(WorkspaceSleepGate.asleep, isFalse);
+    expect(follower.sleep.heldBy, '1 run(s) written as running');
+  });
+
+  test('asked again, still past its time, it sleeps', () async {
+    final adapter = _Sleeps([_sleepsIn(const Duration(milliseconds: 100)), _sleepsIn(const Duration(seconds: -2))]);
+    final client = AgentivityClient(dio: Dio(BaseOptions(baseUrl: 'https://acme.agentivity.app/'))..httpClientAdapter = adapter, baseUrl: 'https://acme.agentivity.app/');
+    final follower = WorkspaceSleepFollower(client, freshFor: Duration.zero);
+    addTearDown(follower.dispose);
+
+    await Future<void>.delayed(const Duration(seconds: 4));
+
+    expect(follower.asleep, isTrue);
+    expect(adapter.reads, 2, reason: 'nothing more is asked once it sleeps');
+  });
 
   test('while the workspace sleeps nothing reaches it, but the call that wakes it', () async {
     final adapter = _Counting();
