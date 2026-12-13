@@ -827,7 +827,13 @@ enum WorkflowDataTableColumnType {
   text('Text'),
   number('Number'),
   boolean('Boolean'),
-  textList('TextList');
+  textList('TextList'),
+
+  /// A day, written `2026-12-13`: no time, no time zone. See [DataTableDates].
+  date('Date'),
+
+  /// An instant, kept in UTC and written `2026-12-13T15:00:00Z`. See [DataTableDates].
+  dateTime('DateTime');
 
   const WorkflowDataTableColumnType(this.wireName);
 
@@ -846,11 +852,55 @@ enum WorkflowDataTableColumnType {
       case 'textlist':
       case 'text_list':
         return WorkflowDataTableColumnType.textList;
+      case 'date':
+        return WorkflowDataTableColumnType.date;
+      case 'datetime':
+      case 'date_time':
+        return WorkflowDataTableColumnType.dateTime;
       case 'text':
       default:
         return WorkflowDataTableColumnType.text;
     }
   }
+}
+
+/// The days and instants of the Data Tables, read and written as the server keeps them. A Date column holds a day, `2026-12-13`
+/// (shown as that day everywhere); a DateTime column holds an instant in UTC, `2026-12-13T15:00:00Z` (shown in the time zone of
+/// whoever looks). The server refuses anything else in them: an instant must say its time zone.
+class DataTableDates {
+  DataTableDates._();
+
+  static final RegExp _day = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
+
+  /// The day a Date column holds, as a local [DateTime] at midnight; null when [value] is not a day.
+  static DateTime? readDay(Object? value) {
+    final match = value is String ? _day.firstMatch(value.trim()) : null;
+    if (match == null) {
+      return null;
+    }
+    final year = int.parse(match.group(1)!);
+    final month = int.parse(match.group(2)!);
+    final day = DateTime(year, month, int.parse(match.group(3)!));
+    return day.month == month ? day : null;
+  }
+
+  /// A day as a Date column takes it: `2026-12-13`.
+  static String writeDay(DateTime day) =>
+      '${day.year.toString().padLeft(4, '0')}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+
+  /// The instant a DateTime column holds (or `createdAt`, `updatedAt`), in UTC; null when [value] is not one.
+  static DateTime? readInstant(Object? value) {
+    if (value is DateTime) {
+      return value.toUtc();
+    }
+    if (value is! String || value.trim().isEmpty) {
+      return null;
+    }
+    return DateTime.tryParse(value.trim())?.toUtc();
+  }
+
+  /// An instant as a DateTime column takes it: in UTC, `2026-12-13T15:00:00.000Z`.
+  static String writeInstant(DateTime instant) => instant.toUtc().toIso8601String();
 }
 
 class WorkflowDataTableColumn {
@@ -944,8 +994,8 @@ class WorkflowDataTable {
   static const List<WorkflowDataTableColumn> systemColumns = <WorkflowDataTableColumn>[
     WorkflowDataTableColumn.system(name: 'id', type: WorkflowDataTableColumnType.number),
     // Named as the server names them in every row it gives.
-    WorkflowDataTableColumn.system(name: 'createdAt', type: WorkflowDataTableColumnType.text),
-    WorkflowDataTableColumn.system(name: 'updatedAt', type: WorkflowDataTableColumnType.text),
+    WorkflowDataTableColumn.system(name: 'createdAt', type: WorkflowDataTableColumnType.dateTime),
+    WorkflowDataTableColumn.system(name: 'updatedAt', type: WorkflowDataTableColumnType.dateTime),
   ];
 
   factory WorkflowDataTable.fromJson(String name, Map<String, dynamic> json) {
