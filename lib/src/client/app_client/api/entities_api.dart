@@ -1,6 +1,7 @@
 import '../../core/http_core.dart';
 import '../domain/agent_models.dart';
 import '../domain/entity_models.dart';
+import '../domain/faces_models.dart';
 import '../domain/team_definition_models.dart';
 import '../domain/team_folder_models.dart';
 import '../domain/workflow_graph_models.dart';
@@ -17,6 +18,14 @@ class EntitiesApi {
   // Entity catalog
   // GET /api/v1/entities?kind=agent|team|WorkflowEntity
   // ---------------------------------------------------------------------------
+
+  /// Who works in an agent or a team ([entityId]): how many agents, and each one's name in the team, line and portrait, the
+  /// one who leads first. GET /api/v1/faces/{entityId}. The portraits are plain images, kept by the browser.
+  Future<AgentivityFaces> fetchFaces(String entityId) async {
+    final response = await _c.get<Map<String, dynamic>>(AgentivityHttpCore.v1('/faces/${Uri.encodeComponent(entityId)}'));
+    final data = response.data;
+    return data == null ? AgentivityFaces.none : AgentivityFaces.fromJson(data, baseUrl: _c.dio.options.baseUrl);
+  }
 
   /// [tag]: only those with this tag (`solution` for the Solutions), whatever its case.
   Future<List<EntityUnit>> fetchEntities({String? kind, String? tag}) async {

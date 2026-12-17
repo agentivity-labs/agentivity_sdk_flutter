@@ -106,6 +106,22 @@ try {
 | `edition_limit` | 403 | The edition of the instance allows no more of this. |
 | `too_many_starts` | 429 | Too many conversations started from one site: try again in a minute. |
 
+## The faces of a team
+
+`client.entities.fetchFaces(entityId)` says who works in an agent or a team, from the workspace that runs it: how many agents
+(nested teams included), and each one's name in the team, one line on what it does, whether it leads, and its portrait. A
+portrait is a plain image (`portraitUrl`), kept by the browser; its address changes when the portrait does. Give a chat the
+portrait of the agent who speaks with `faceAvatarResolver(faces)`:
+
+```dart
+final faces = await client.entities.fetchFaces(teamId);
+AgUiChatDiscussion(
+  controller: chat,
+  showSpeakerLabels: true,
+  resolveMemberAvatar: faceAvatarResolver(faces),
+);
+```
+
 ## Scope: read, execute, and watch history — not administer
 
 The platform client covers everything a third-party application needs to **use** the platform:
