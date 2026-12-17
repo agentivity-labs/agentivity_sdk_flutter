@@ -24,6 +24,7 @@ class WorkflowEntity implements AgentivityEntity {
     this.updatedAt,
     List<String>? tags,
     List<WorkflowOutput>? outputs,
+    this.portrait,
   })  : tags = tags ?? const [],
         outputs = outputs == null ? <WorkflowOutput>[] : List<WorkflowOutput>.from(outputs),
         metadata = metadata == null ? <String, dynamic>{} : Map<String, dynamic>.from(metadata),
@@ -53,6 +54,10 @@ class WorkflowEntity implements AgentivityEntity {
   /// its name and where its value is taken from. The output named "output" is its answer.
   List<WorkflowOutput> outputs;
 
+  /// Its portrait, as a data URI (PNG, JPEG or WebP, 300 KB at most): the face people see of it when it is a Solution of their
+  /// Desk, as an agent has one. Null for none.
+  String? portrait;
+
   factory WorkflowEntity.fromJson(Map<String, dynamic> json, {String? fallbackId}) {
     final nodesJson = json['nodes'] as List<dynamic>? ?? const [];
     final connectionsJson = json['connections'] as List<dynamic>? ?? const [];
@@ -72,6 +77,7 @@ class WorkflowEntity implements AgentivityEntity {
       updatedAt: _parseDateTime(json['updatedAt']),
       tags: (json['tags'] as List<dynamic>?)?.whereType<String>().toList(),
       outputs: (json['outputs'] as List<dynamic>? ?? const []).whereType<Map>().map((entry) => WorkflowOutput.fromJson(Map<String, dynamic>.from(entry))).toList(),
+      portrait: json['portrait'] as String?,
     );
   }
 
@@ -87,6 +93,7 @@ class WorkflowEntity implements AgentivityEntity {
         if (metadata.isNotEmpty) 'metadata': metadata,
         if (dataTables.isNotEmpty) 'dataTables': dataTables.map((name, table) => MapEntry(name, table.toJson())),
         if (outputs.isNotEmpty) 'outputs': outputs.map((output) => output.toJson()).toList(),
+        if (portrait != null) 'portrait': portrait,
       };
 }
 
