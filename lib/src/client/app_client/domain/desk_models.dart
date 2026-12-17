@@ -135,14 +135,52 @@ class DeskCockpit {
 /// What the Desk says of an element: its suggestions, and the time it saves each time (set by hand, or measured).
 @immutable
 class DeskEntityInfo {
-  const DeskEntityInfo({this.starters = const [], this.minutesSaved});
+  const DeskEntityInfo({this.starters = const [], this.minutesSaved, this.agents = 0, this.faces = const []});
 
   final List<String> starters;
   final double? minutesSaved;
 
-  factory DeskEntityInfo.fromJson(Map<String, dynamic> json) => DeskEntityInfo(starters: _strings(json['starters']), minutesSaved: _number(json['minutesSaved']));
+  /// How many agents work in it: one for an agent, those of a team (its nested teams' too), none for a workflow.
+  final int agents;
 
-  Map<String, dynamic> toJson() => {'starters': starters, 'minutesSaved': minutesSaved};
+  /// The faces of the first of them, the one who leads first: an agent's is its own.
+  final List<DeskFace> faces;
+
+  factory DeskEntityInfo.fromJson(Map<String, dynamic> json) => DeskEntityInfo(
+        starters: _strings(json['starters']),
+        minutesSaved: _number(json['minutesSaved']),
+        agents: (json['agents'] as num?)?.toInt() ?? 0,
+        faces: [for (final f in (json['faces'] as List?) ?? const []) if (f is Map) DeskFace.fromJson(f.cast<String, dynamic>())],
+      );
+
+  Map<String, dynamic> toJson() => {'starters': starters, 'minutesSaved': minutesSaved, 'agents': agents, 'faces': [for (final f in faces) f.toJson()]};
+}
+
+/// One agent at work in a Solution, as the Desk shows it: its name in the team, its line on what it does, and the address of its
+/// portrait (null for none: its initials are shown).
+@immutable
+class DeskFace {
+  const DeskFace({required this.agentId, required this.name, this.line, this.lead = false, this.portrait});
+
+  final String agentId;
+  final String name;
+  final String? line;
+
+  /// Whether it leads the team (its manager).
+  final bool lead;
+
+  /// The address of its portrait, relative to the platform; it changes when the portrait does.
+  final String? portrait;
+
+  factory DeskFace.fromJson(Map<String, dynamic> json) => DeskFace(
+        agentId: json['agentId']?.toString() ?? '',
+        name: json['name']?.toString() ?? '',
+        line: json['line']?.toString(),
+        lead: json['lead'] == true,
+        portrait: json['portrait']?.toString(),
+      );
+
+  Map<String, dynamic> toJson() => {'agentId': agentId, 'name': name, 'line': line, 'lead': lead, 'portrait': portrait};
 }
 
 /// A group of the caller's conversations: a name, a colour, and the Solutions whose conversations are in it by themselves (others

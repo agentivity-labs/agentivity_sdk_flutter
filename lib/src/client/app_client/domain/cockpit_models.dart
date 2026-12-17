@@ -70,6 +70,10 @@ abstract final class CockpitBlockType {
   /// their names and e-mails; the page keeps only who it names.
   static const people = 'people';
 
+  /// Who works in the cockpit (`title`, `entityIds`): the agents of its Solutions, or of those chosen, with their faces and
+  /// the line on what each does.
+  static const team = 'team';
+
   /// A figure of a Data Table (`label`, `tableId`, `kind`: count, sum, average, min, max, a percentile (p50…p99) or
   /// expression, `column`, `expression`, `filterColumn`, `filterValue`, `filters`, `where`, `unit`). It may read one stretch
   /// of time (`periodColumn`, `period`: today, 7d, 30d, 90d, 12m, ytd) and say how it moved against the stretch before it
@@ -88,7 +92,7 @@ abstract final class CockpitBlockType {
   static const section = 'section';
 
   static const all = [
-    hero, ask, suggestions, waiting, gains, solutions, conversations, text, announcement, links, launch, actions, people,
+    hero, ask, suggestions, waiting, gains, solutions, conversations, text, announcement, links, launch, actions, people, team,
     metric, table, chart, card, section,
   ];
 }
