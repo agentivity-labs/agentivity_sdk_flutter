@@ -18,9 +18,9 @@ import 'ag_submit.dart';
 /// }
 /// ```
 /// [mode] can be `"single"` (default) or `"range"`.
-/// The selectable window defaults to today ± a few years — LLMs don't reliably know the
-/// current date, so no min/max bounds are accepted from the agent (optional `minDate`/
-/// `maxDate` ISO strings are still honoured if a trusted caller provides them).
+/// Any day can be chosen — LLMs don't reliably know the current date, so no min/max bounds are
+/// accepted from the agent (optional `minDate`/`maxDate` ISO strings are still honoured if a
+/// trusted caller provides them).
 /// Calls `props['__onSubmit']` with e.g. `"Date: 15 Mar 2025"` or
 /// `"Period: 10 Mar 2025 → 20 Mar 2025"`.
 class AgDatePickerCard extends StatefulWidget {
@@ -47,12 +47,13 @@ class _AgDatePickerCardState extends State<AgDatePickerCard> {
   static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   String _fmt(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
 
-  (DateTime, DateTime) _window() {
-    final now = DateTime.now();
-    var minDate = _parseDate(widget.props['minDate'] as String?) ?? DateTime(now.year - 2);
-    var maxDate = _parseDate(widget.props['maxDate'] as String?) ?? DateTime(now.year + 3);
+  // Any day unless a trusted caller bounds it: the card may ask a date of birth or when a passport expires, not only a day
+  // near today (the calendar opens on today, its years twelve at a time).
+  (DateTime?, DateTime?) _window() {
+    var minDate = _parseDate(widget.props['minDate'] as String?);
+    var maxDate = _parseDate(widget.props['maxDate'] as String?);
     // The agent may send its bounds the wrong way round.
-    if (maxDate.isBefore(minDate)) (minDate, maxDate) = (maxDate, minDate);
+    if (minDate != null && maxDate != null && maxDate.isBefore(minDate)) (minDate, maxDate) = (maxDate, minDate);
     return (minDate, maxDate);
   }
 

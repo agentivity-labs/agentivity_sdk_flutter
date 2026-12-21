@@ -130,4 +130,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(answer, DateTime(2032, 5, 21));
   });
+
+  testWidgets('the date card of an agent takes any day: a date of birth, a passport expiring in ten years', (tester) async {
+    await tester.pumpWidget(_host(const AgDatePickerCard(props: {'title': 'Birth date', 'mode': 'single'})));
+
+    final calendar = tester.widget<AgCalendar>(find.byType(AgCalendar));
+    expect(calendar.firstDate.isBefore(DateTime(1930)), isTrue);
+    expect(calendar.lastDate.isAfter(DateTime(DateTime.now().year + 20)), isTrue);
+  });
 }
