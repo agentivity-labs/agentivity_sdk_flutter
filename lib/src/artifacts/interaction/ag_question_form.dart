@@ -115,8 +115,8 @@ class _AgQuestionFormState extends State<AgQuestionForm> {
 
   Future<void> _pickDate(int i) async {
     if (_submitted) return;
-    final now = DateTime.now();
-    final picked = await showAgDatePicker(context, initialDate: DateTime.tryParse(_answers[i] ?? ''), firstDate: DateTime(now.year - 1), lastDate: DateTime(now.year + 5));
+    // Any day: a question may ask a date of birth or when a passport expires, not only a day near today.
+    final picked = await showAgDatePicker(context, initialDate: DateTime.tryParse(_answers[i] ?? ''));
     if (picked == null) return;
     final iso =
         '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';

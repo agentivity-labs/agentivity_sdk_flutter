@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 
 /// The calendar of Agentivity: a month at a time, the weeks from Monday, today ringed, the day chosen filled in the primary colour
 /// (a period: its two ends filled and the days between tinted), the days outside the window greyed. The name of the month opens
-/// the twelve months and the years, to go far quickly; a few shortcuts (today, tomorrow, next week…) choose in one tap. Inline in
+/// the twelve months, and a second tap the years, twelve at a time, to go far quickly (a date of birth); a few shortcuts (today, tomorrow, next week…) choose in one tap. Inline in
 /// a card or a form, or in a dialog ([showAgDatePicker], [showAgDateRangePicker]); the same in the React SDK (`Calendar`).
 class AgCalendar extends StatefulWidget {
   const AgCalendar({
@@ -60,9 +60,12 @@ String agDateText(DateTime d) => '${const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'S
 /// A day as an ISO date: 2026-11-07.
 String agIsoDate(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
+enum _View { days, months, years }
+
 class _AgCalendarState extends State<AgCalendar> {
   late DateTime _month = _startMonth();
-  bool _months = false;
+  // What the grid shows: the days of a month, the twelve months of a year, or twelve years.
+  _View _view = _View.days;
   int _direction = 1;
   DateTime? _hovered;
 
@@ -170,26 +173,26 @@ class _AgCalendarState extends State<AgCalendar> {
                     alignment: Alignment.centerLeft,
                     child: InkWell(
                       borderRadius: BorderRadius.circular(8),
-                      onTap: () => setState(() => _months = !_months),
+                      onTap: () => setState(() => _view = switch (_view) { _View.days => _View.months, _View.months => _View.years, _View.years => _View.days }),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(_monthNames[_month.month - 1], style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: cs.onSurface)),
-                            const SizedBox(width: 6),
-                            Text('${_month.year}', style: TextStyle(fontSize: 15, color: cs.onSurfaceVariant)),
+                            if (_view != _View.years) Text(_monthNames[_month.month - 1], style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: cs.onSurface)),
+                            if (_view != _View.years) const SizedBox(width: 6),
+                            Text(_view == _View.years ? '${_yearsFrom(_month.year)} – ${_yearsFrom(_month.year) + 11}' : '${_month.year}', style: TextStyle(fontSize: 15, color: cs.onSurfaceVariant)),
                             const SizedBox(width: 2),
-                            Icon(_months ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 18, color: cs.onSurfaceVariant),
+                            Icon(_view != _View.days ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 18, color: cs.onSurfaceVariant),
                           ],
                         ),
                       ),
                     ),
                   ),
                 ),
-                _Arrow(icon: Icons.chevron_left_rounded, tooltip: _months ? 'Previous year' : 'Previous month', onTap: () => _go(_months ? -12 : -1)),
+                _Arrow(icon: Icons.chevron_left_rounded, tooltip: switch (_view) { _View.days => 'Previous month', _View.months => 'Previous year', _View.years => 'Previous years' }, onTap: () => _go(_step(-1))),
                 const SizedBox(width: 4),
-                _Arrow(icon: Icons.chevron_right_rounded, tooltip: _months ? 'Next year' : 'Next month', onTap: () => _go(_months ? 12 : 1)),
+                _Arrow(icon: Icons.chevron_right_rounded, tooltip: switch (_view) { _View.days => 'Next month', _View.months => 'Next year', _View.years => 'Next years' }, onTap: () => _go(_step(1))),
               ],
             ),
             const SizedBox(height: 8),
@@ -199,12 +202,48 @@ class _AgCalendarState extends State<AgCalendar> {
                 opacity: animation,
                 child: SlideTransition(position: Tween(begin: Offset(0.06 * _direction, 0), end: Offset.zero).animate(animation), child: child),
               ),
-              child: _months ? _monthGrid(cs, width) : _dayGrid(cs, cell),
+              child: switch (_view) { _View.days => _dayGrid(cs, cell), _View.months => _monthGrid(cs, width), _View.years => _yearGrid(cs, width) },
             ),
           ],
         ),
       );
     });
+  }
+
+  // How many months an arrow moves: a month, a year, or the twelve years shown.
+  int _step(int sign) => sign * switch (_view) { _View.days => 1, _View.months => 12, _View.years => 144 };
+
+  // The first of the twelve years shown with [year].
+  static int _yearsFrom(int year) => year - year % 12;
+
+  Widget _yearGrid(ColorScheme cs, double width) {
+    final from = _yearsFrom(_month.year);
+    return SizedBox(
+      key: ValueKey('years-$from'),
+      width: width,
+      child: Wrap(
+        children: [
+          for (var y = from; y < from + 12; y++)
+            SizedBox(
+              width: width / 3,
+              height: 48,
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: _Cell(
+                  label: '$y',
+                  selected: _month.year == y,
+                  today: DateTime.now().year == y,
+                  enabled: y >= widget.firstDate.year && y <= widget.lastDate.year,
+                  onTap: () => setState(() {
+                    _month = DateTime(y, _month.month);
+                    _view = _View.months;
+                  }),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   Widget _monthGrid(ColorScheme cs, double width) {
@@ -227,7 +266,7 @@ class _AgCalendarState extends State<AgCalendar> {
                   enabled: !DateTime(_month.year, m + 1, 0).isBefore(widget.firstDate) && !DateTime(_month.year, m).isAfter(widget.lastDate),
                   onTap: () => setState(() {
                     _month = DateTime(_month.year, m);
-                    _months = false;
+                    _view = _View.days;
                   }),
                 ),
               ),

@@ -79,6 +79,29 @@ void main() {
     expect(chosen, DateTime(2031, 9, 30));
   });
 
+  testWidgets('a second tap opens the years, to reach a date of birth in a few taps', (tester) async {
+    DateTime? chosen;
+    await tester.pumpWidget(_host(StatefulBuilder(
+      builder: (context, setState) => AgCalendar(value: chosen ?? DateTime(2026, 12, 21), shortcuts: false, onChanged: (d) => setState(() => chosen = d)),
+    )));
+
+    await tester.tap(find.text('December'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('2026'));
+    await tester.pumpAndSettle();
+    expect(find.text('2016 – 2027'), findsOneWidget);
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byTooltip('Previous years'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('1985'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('14'));
+    expect(chosen, DateTime(1985, 3, 14));
+  });
+
   testWidgets('a shortcut chooses in one tap', (tester) async {
     DateTime? chosen;
     await tester.pumpWidget(_host(StatefulBuilder(builder: (context, setState) => AgCalendar(value: chosen, onChanged: (d) => setState(() => chosen = d)))));
