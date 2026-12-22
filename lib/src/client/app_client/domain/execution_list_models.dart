@@ -1,3 +1,5 @@
+import 'typed_value.dart';
+
 /// Who started an execution: a person of the workspace, a key, or a user of a key ([appUser], then `keyId` and `userId` say which).
 enum ExecutionStarterKind { person, key, appUser }
 
@@ -25,6 +27,7 @@ class ExecutionListItem {
     this.question,
     this.questions = 0,
     this.error,
+    this.vibeApp,
   });
 
   final String executionId;
@@ -71,6 +74,10 @@ class ExecutionListItem {
   /// Why it failed.
   final String? error;
 
+  /// The fields its application gave it (its VibeApp Context), with their types: what it works on (a client), found back without
+  /// writing it in a message.
+  final TypedValues? vibeApp;
+
   factory ExecutionListItem.fromJson(Map<String, dynamic> json) {
     String? text(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
     DateTime? instant(Object? v) => v is String ? DateTime.tryParse(v) : null;
@@ -104,7 +111,18 @@ class ExecutionListItem {
       question: text(json['question']),
       questions: json['questions'] is num ? (json['questions'] as num).toInt() : 0,
       error: text(json['error']),
+      vibeApp: _vibeAppOf(json['vibeApp']),
     );
+  }
+}
+
+// The fields given, when they read as named values; none otherwise.
+TypedValues? _vibeAppOf(Object? json) {
+  if (json is! Map) return null;
+  try {
+    return TypedValues.fromJson(json);
+  } on Object {
+    return null;
   }
 }
 
