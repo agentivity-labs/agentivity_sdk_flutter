@@ -4,6 +4,7 @@ import 'workflow_argument_type.dart';
 import 'workflow_annotation_palette.dart';
 import 'canvas_annotation_shared.dart';
 import 'agentivity_entity.dart';
+import 'vibeapp_context_models.dart';
 
 export 'canvas_annotation_shared.dart' show NodePosition, AnnotationSize, CanvasAnnotation;
 
@@ -25,6 +26,7 @@ class WorkflowEntity implements AgentivityEntity {
     List<String>? tags,
     List<WorkflowOutput>? outputs,
     this.portrait,
+    this.vibeAppContext,
   })  : tags = tags ?? const [],
         outputs = outputs == null ? <WorkflowOutput>[] : List<WorkflowOutput>.from(outputs),
         metadata = metadata == null ? <String, dynamic>{} : Map<String, dynamic>.from(metadata),
@@ -58,6 +60,10 @@ class WorkflowEntity implements AgentivityEntity {
   /// Desk, as an agent has one. Null for none.
   String? portrait;
 
+  /// Its setting « VibeApp Context »: what it says of the fields its application gives it (see [VibeAppField]). Null when it was not
+  /// read (a save without it keeps the one saved).
+  List<VibeAppField>? vibeAppContext;
+
   factory WorkflowEntity.fromJson(Map<String, dynamic> json, {String? fallbackId}) {
     final nodesJson = json['nodes'] as List<dynamic>? ?? const [];
     final connectionsJson = json['connections'] as List<dynamic>? ?? const [];
@@ -78,6 +84,7 @@ class WorkflowEntity implements AgentivityEntity {
       tags: (json['tags'] as List<dynamic>?)?.whereType<String>().toList(),
       outputs: (json['outputs'] as List<dynamic>? ?? const []).whereType<Map>().map((entry) => WorkflowOutput.fromJson(Map<String, dynamic>.from(entry))).toList(),
       portrait: json['portrait'] as String?,
+      vibeAppContext: VibeAppField.listFromJson(json['vibeAppContext']),
     );
   }
 
@@ -94,6 +101,7 @@ class WorkflowEntity implements AgentivityEntity {
         if (dataTables.isNotEmpty) 'dataTables': dataTables.map((name, table) => MapEntry(name, table.toJson())),
         if (outputs.isNotEmpty) 'outputs': outputs.map((output) => output.toJson()).toList(),
         if (portrait != null) 'portrait': portrait,
+        if (vibeAppContext != null) 'vibeAppContext': [for (final f in vibeAppContext!) f.toJson()],
       };
 }
 
