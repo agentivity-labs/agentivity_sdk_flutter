@@ -34,6 +34,10 @@ class RunsApi {
     /// Values sent with this turn, each with its type (a photo, a number…): an agent is given them as they are, every member of a
     /// team too.
     TypedValues? values,
+    /// The fields of its VibeApp Context (see [VibeAppContext]): what the application knows and it reads as `{{vibeapp.<field>}}`
+    /// (a client id), never written in the conversation. Given again, a field takes its new value. A field it does not read is
+    /// refused (`vibeapp_unknown_field`), one of another type too (`vibeapp_wrong_type`).
+    TypedValues? vibeApp,
   }) async {
     final normalizedEntityId = _c.requireNormalizedId(entityId, label: 'Entity id');
     final body = <String, dynamic>{
@@ -45,6 +49,7 @@ class RunsApi {
       if (images != null && images.isNotEmpty) 'images': images,
       if (files != null && files.isNotEmpty) 'files': files,
       if (values != null && values.isNotEmpty) 'values': values.toJson(),
+      if (vibeApp != null && vibeApp.isNotEmpty) 'vibeApp': vibeApp.toJson(),
     };
     final response = await _c.post<Map<String, dynamic>>(
       AgentivityHttpCore.v1('/executions'),
@@ -65,6 +70,13 @@ class RunsApi {
   /// Closes a conversation, on purpose: from then on a message in it is refused (`execution_ended`).
   Future<void> closeExecution(String executionId) async {
     await _c.post<void>(AgentivityHttpCore.v1('/executions/$executionId/close'));
+  }
+
+  /// Gives the execution [executionId] fields of its VibeApp Context, without a message (one known once it goes on: a client
+  /// just made). Given again, a field takes its new value. PUT /api/v1/executions/{executionId}/vibeapp.
+  Future<void> setVibeApp(String executionId, TypedValues fields) async {
+    final normalized = _c.requireNormalizedId(executionId, label: 'Execution id');
+    await _c.put<void>(AgentivityHttpCore.v1('/executions/$normalized/vibeapp'), data: fields.toJson());
   }
 
   Future<void> pauseExecution(String executionId) async {

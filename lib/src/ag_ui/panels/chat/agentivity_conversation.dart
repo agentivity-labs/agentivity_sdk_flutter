@@ -19,7 +19,7 @@ import 'i_chat_provider.dart';
 /// A team or a workflow keeps its conversation (its threads, sent on the stream as they are written). An agent alone keeps
 /// only its answer, on its run: the Desk writes what the person said and puts the answer under it when the run ends.
 class AgentivityConversation implements IChatProvider {
-  AgentivityConversation({required this.client, required this.entityId, required this.entityKind, this.executionId, this.onStarted}) {
+  AgentivityConversation({required this.client, required this.entityId, required this.entityKind, this.executionId, this.onStarted, TypedValues? vibeApp}) : _vibeApp = vibeApp {
     chat = ChatController(provider: this, contextId: executionId ?? entityId);
   }
 
@@ -39,6 +39,24 @@ class AgentivityConversation implements IChatProvider {
 
   /// Null until the first message starts it.
   String? executionId;
+
+  // The fields of its VibeApp Context not yet given: sent with the message that starts it.
+  TypedValues? _vibeApp;
+
+  /// Gives fields of its VibeApp Context (see [VibeAppContext]): what the application knows and it reads, never written in the
+  /// conversation. Before the first message, they go with it; once it is started, at once. Given again, a field takes its new value.
+  Future<void> setVibeApp(TypedValues fields) async {
+    final id = executionId;
+    if (id == null) {
+      final kept = {for (final e in _vibeApp ?? TypedValues.empty) e.key.toLowerCase(): e};
+      for (final e in fields) {
+        kept[e.key.toLowerCase()] = e;
+      }
+      _vibeApp = TypedValues(kept.values);
+      return;
+    }
+    await client.runs.setVibeApp(id, fields);
+  }
 
   /// Whether the caller may write in it: not in a conversation shared to read only, nor in one of someone else's where only a
   /// question is asked to them.
@@ -182,7 +200,8 @@ class AgentivityConversation implements IChatProvider {
 
   /// Starts a workflow without a message: it asks what it needs itself (its forms, in the conversation).
   Future<void> startWithoutMessage() async {
-    final started = await client.runs.startExecution(entityId: entityId, input: '', enableHil: true);
+    final started = await client.runs.startExecution(entityId: entityId, input: '', enableHil: true, vibeApp: _vibeApp);
+    _vibeApp = null;
     _started(started.executionId);
     if (started.streamUrl.isNotEmpty) _follow(started.streamUrl);
   }
@@ -210,7 +229,8 @@ class AgentivityConversation implements IChatProvider {
   /// execution, the next ones go on with it. An agent, a team and a workflow are all given them.
   Future<void> send(String text, {List<Map<String, String>>? images, List<String>? files}) async {
     if (_alone) _write(ChatMessageRole.user, text);
-    final started = await client.runs.startExecution(entityId: entityId, input: text, executionId: executionId, enableHil: true, images: images == null || images.isEmpty ? null : images, files: files == null || files.isEmpty ? null : files);
+    final started = await client.runs.startExecution(entityId: entityId, input: text, executionId: executionId, enableHil: true, images: images == null || images.isEmpty ? null : images, files: files == null || files.isEmpty ? null : files, vibeApp: executionId == null ? _vibeApp : null);
+    _vibeApp = null;
     _started(started.executionId);
     if (started.streamUrl.isNotEmpty) _follow(started.streamUrl);
   }

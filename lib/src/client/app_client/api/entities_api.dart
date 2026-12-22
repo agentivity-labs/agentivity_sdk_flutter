@@ -3,6 +3,7 @@ import '../domain/agent_models.dart';
 import '../domain/entity_models.dart';
 import '../domain/faces_models.dart';
 import '../domain/team_definition_models.dart';
+import '../domain/vibeapp_context_models.dart';
 import '../domain/team_folder_models.dart';
 import '../domain/workflow_graph_models.dart';
 import '../domain/workflow_models.dart';
@@ -25,6 +26,15 @@ class EntitiesApi {
     final response = await _c.get<Map<String, dynamic>>(AgentivityHttpCore.v1('/faces/${Uri.encodeComponent(entityId)}'));
     final data = response.data;
     return data == null ? AgentivityFaces.none : AgentivityFaces.fromJson(data, baseUrl: _c.dio.options.baseUrl);
+  }
+
+  /// The VibeApp Context of an agent, a team or a workflow ([entityId]): the fields its application gives it, beside its messages
+  /// (see [VibeAppContext]). GET /api/v1/vibeapp-context/{entityId}.
+  Future<VibeAppContext> fetchVibeAppContext(String entityId) async {
+    final normalized = _c.requireNormalizedId(entityId, label: 'Entity id');
+    final response = await _c.get<Map<String, dynamic>>(AgentivityHttpCore.v1('/vibeapp-context/$normalized'));
+    final data = response.data;
+    return data == null ? VibeAppContext.none : VibeAppContext.fromJson(data);
   }
 
   /// [tag]: only those with this tag (`solution` for the Solutions), whatever its case.
