@@ -38,6 +38,9 @@ class RunsApi {
     /// (a client id), never written in the conversation. Given again, a field takes its new value. A field it does not read is
     /// refused (`vibeapp_unknown_field`), one of another type too (`vibeapp_wrong_type`).
     TypedValues? vibeApp,
+    /// Tried without its application (the Studio, the Desk): each needed field of its VibeApp Context that is not given takes the
+    /// demo value its setting says. An application gives its own values and leaves this false.
+    bool vibeAppDemo = false,
   }) async {
     final normalizedEntityId = _c.requireNormalizedId(entityId, label: 'Entity id');
     final body = <String, dynamic>{
@@ -50,6 +53,7 @@ class RunsApi {
       if (files != null && files.isNotEmpty) 'files': files,
       if (values != null && values.isNotEmpty) 'values': values.toJson(),
       if (vibeApp != null && vibeApp.isNotEmpty) 'vibeApp': vibeApp.toJson(),
+      if (vibeAppDemo) 'vibeAppDemo': true,
     };
     final response = await _c.post<Map<String, dynamic>>(
       AgentivityHttpCore.v1('/executions'),

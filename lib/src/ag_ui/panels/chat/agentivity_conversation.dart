@@ -19,7 +19,7 @@ import 'i_chat_provider.dart';
 /// A team or a workflow keeps its conversation (its threads, sent on the stream as they are written). An agent alone keeps
 /// only its answer, on its run: the Desk writes what the person said and puts the answer under it when the run ends.
 class AgentivityConversation implements IChatProvider {
-  AgentivityConversation({required this.client, required this.entityId, required this.entityKind, this.executionId, this.onStarted, TypedValues? vibeApp}) : _vibeApp = vibeApp {
+  AgentivityConversation({required this.client, required this.entityId, required this.entityKind, this.executionId, this.onStarted, TypedValues? vibeApp, this.vibeAppDemo = false}) : _vibeApp = vibeApp {
     chat = ChatController(provider: this, contextId: executionId ?? entityId);
   }
 
@@ -31,6 +31,9 @@ class AgentivityConversation implements IChatProvider {
 
   /// `agent`, `team` or `workflow`.
   final String entityKind;
+
+  /// Tried without its application (the Desk): each needed field of its VibeApp Context not given takes its demo value.
+  final bool vibeAppDemo;
   late final ChatController chat;
 
   bool get _alone => entityKind == 'agent';
@@ -200,7 +203,7 @@ class AgentivityConversation implements IChatProvider {
 
   /// Starts a workflow without a message: it asks what it needs itself (its forms, in the conversation).
   Future<void> startWithoutMessage() async {
-    final started = await client.runs.startExecution(entityId: entityId, input: '', enableHil: true, vibeApp: _vibeApp);
+    final started = await client.runs.startExecution(entityId: entityId, input: '', enableHil: true, vibeApp: _vibeApp, vibeAppDemo: vibeAppDemo);
     _vibeApp = null;
     _started(started.executionId);
     if (started.streamUrl.isNotEmpty) _follow(started.streamUrl);
@@ -229,7 +232,7 @@ class AgentivityConversation implements IChatProvider {
   /// execution, the next ones go on with it. An agent, a team and a workflow are all given them.
   Future<void> send(String text, {List<Map<String, String>>? images, List<String>? files}) async {
     if (_alone) _write(ChatMessageRole.user, text);
-    final started = await client.runs.startExecution(entityId: entityId, input: text, executionId: executionId, enableHil: true, images: images == null || images.isEmpty ? null : images, files: files == null || files.isEmpty ? null : files, vibeApp: executionId == null ? _vibeApp : null);
+    final started = await client.runs.startExecution(entityId: entityId, input: text, executionId: executionId, enableHil: true, images: images == null || images.isEmpty ? null : images, files: files == null || files.isEmpty ? null : files, vibeApp: executionId == null ? _vibeApp : null, vibeAppDemo: vibeAppDemo && executionId == null);
     _vibeApp = null;
     _started(started.executionId);
     if (started.streamUrl.isNotEmpty) _follow(started.streamUrl);
