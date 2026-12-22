@@ -79,6 +79,7 @@ export 'src/ag_ui/panels/chat/ag_ui_chat_team_progress.dart';
 export 'src/ag_ui/panels/chat/workflow_graph_layout.dart' show WorkflowLayout, layoutWorkflowGraph;
 export 'src/ag_ui/panels/chat/workflow_views.dart';
 export 'src/graph/renderable.dart';
+export 'src/graph/graph_controls.dart' show AgUiGraphView, AgUiGraphControls;
 export 'src/graph/template_graph.dart';
 export 'src/ag_ui/panels/chat/execution_statuses_controller.dart';
 

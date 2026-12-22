@@ -1,3 +1,4 @@
+import '../../../graph/graph_controls.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -93,7 +94,12 @@ class AgUiWorkflowGraph extends StatefulWidget {
     this.onNodeSelected,
     this.selectedNodeId,
     this.measures,
+    this.controls,
   });
+
+  /// The buttons over the graph (fit, zoom in, zoom out) drawn by the app, at its bottom left, in place of the graph's own button.
+  /// Only while [interactive]. Null: the graph's own.
+  final AgUiGraphControls? controls;
 
   /// What to read on the steps, by node id. See [AgUiGraphMeasure].
   final Map<String, AgUiGraphMeasure>? measures;
@@ -261,6 +267,14 @@ class _AgUiWorkflowGraphState extends State<AgUiWorkflowGraph>
   // A long workflow goes below the scale of a hand zoom: all of it is in view, whatever its length.
   double get _fitScale => math.min(_viewportSize.width / _layout.width, _viewportSize.height / _layout.height).clamp(0.05, _maxScale);
 
+  /// Zoomed by [factor] about the middle of the view, within the scales a hand can reach.
+  void _zoomBy(double factor) {
+    if (_viewportSize == Size.zero) return;
+    _following = false;
+    final min = widget.camera == AgUiWorkflowCamera.fit ? math.min(_minScale, _fitScale) : _minScale;
+    _view.value = agUiZoomedAbout(_view.value, factor, Offset(_viewportSize.width / 2, _viewportSize.height / 2), min: min, max: _maxScale);
+  }
+
   /// The whole diagram in view, centered.
   void _fitAll() {
     if (_viewportSize == Size.zero) return;
@@ -387,7 +401,24 @@ class _AgUiWorkflowGraphState extends State<AgUiWorkflowGraph>
                 ),
                 ),
               ),
-              if (widget.interactive)
+              // The app's buttons, or the graph's own way back.
+              if (widget.interactive && widget.controls != null)
+                Positioned(
+                  left: 12,
+                  bottom: 12,
+                  child: widget.controls!(
+                    context,
+                    AgUiGraphView(
+                      fit: () {
+                        _following = false;
+                        _fitAll();
+                      },
+                      zoomIn: () => _zoomBy(1.2),
+                      zoomOut: () => _zoomBy(1 / 1.2),
+                    ),
+                  ),
+                )
+              else if (widget.interactive)
               Positioned(
                 top: 6,
                 right: 6,

@@ -1,3 +1,4 @@
+import '../../../graph/graph_controls.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -332,7 +333,12 @@ class AgUiTeamGraph extends StatefulWidget {
     this.selectedMemberId,
     this.zoneLook = AgUiTeamZoneLook.organic,
     this.measures,
+    this.controls,
   });
+
+  /// The buttons over the graph (fit, zoom in, zoom out) drawn by the app, at its bottom left, in place of the graph's own button.
+  /// Only while [interactive]. Null: the graph's own.
+  final AgUiGraphControls? controls;
 
   /// What to read on the members, by `memberEntityId`. See [AgUiGraphMeasure].
   final Map<String, AgUiGraphMeasure>? measures;
@@ -858,8 +864,21 @@ class _AgUiTeamGraphState extends State<AgUiTeamGraph>
                 ),
                 ),
               ),
-              // The way back to the fitted view.
-              if (widget.interactive)
+              // The way back to the fitted view: the app's buttons, or the graph's own.
+              if (widget.interactive && widget.controls != null)
+                Positioned(
+                  left: 12,
+                  bottom: 12,
+                  child: widget.controls!(
+                    context,
+                    AgUiGraphView(
+                      fit: () => _view.value = Matrix4.identity(),
+                      zoomIn: () => _view.value = agUiZoomedAbout(_view.value, 1.2, Offset(width / 2, height / 2), min: 0.5, max: 6),
+                      zoomOut: () => _view.value = agUiZoomedAbout(_view.value, 1 / 1.2, Offset(width / 2, height / 2), min: 0.5, max: 6),
+                    ),
+                  ),
+                )
+              else if (widget.interactive)
                 Positioned(
                   top: 6,
                   right: 6,

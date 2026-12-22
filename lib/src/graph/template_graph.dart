@@ -1,3 +1,4 @@
+import 'graph_controls.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -29,7 +30,12 @@ class AgUiTemplateGraph extends StatefulWidget {
     this.selectedId,
     this.zoneLook = AgUiTeamZoneLook.organic,
     this.measures,
+    this.controls,
   });
+
+  /// The buttons over the graph (fit, zoom in, zoom out) drawn by the app, at its bottom left, in place of the graph's own button.
+  /// Only while [interactive]. Null: the graph's own.
+  final AgUiGraphControls? controls;
 
   /// What to read on the members or steps, by the same ids as [selectedId]. See [AgUiGraphMeasure].
   final Map<String, AgUiGraphMeasure>? measures;
@@ -260,6 +266,7 @@ class _AgUiTemplateGraphState extends State<AgUiTemplateGraph> {
         zoneLook: widget.zoneLook,
         selectedMemberId: widget.selectedId,
         measures: widget.measures,
+        controls: widget.controls,
         onMemberSelected: widget.onSelect == null ? null : (m) => widget.onSelect!(AgUiGraphSelection(kind: AgUiGraphSelectionKind.member, id: m.memberEntityId, displayName: m.displayName)),
       );
     }
@@ -277,6 +284,7 @@ class _AgUiTemplateGraphState extends State<AgUiTemplateGraph> {
       interactive: widget.interactive,
       selectedNodeId: widget.selectedId,
       measures: widget.measures,
+      controls: widget.controls,
       onNodeSelected: widget.onSelect == null ? null : (n) => widget.onSelect!(AgUiGraphSelection(kind: AgUiGraphSelectionKind.node, id: n.id, displayName: n.displayName)),
     );
   }
