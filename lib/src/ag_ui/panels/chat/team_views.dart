@@ -1011,12 +1011,15 @@ Path _curvePath(Offset a, Offset b, double bend) {
   }
   final ring = members.fold<double>(0, (sum, m) => sum + (m.at - center).distance) / members.length;
   final arc = ring * 0.58;
-  final corner = ring * 0.09;
-  final cornerTurn = corner / arc;
+  final onTrunk = ring * 0.09 / arc * 0.5;
   final turns = [for (final m in members) _turnOf(m.angle - groupAngle)];
   final lowest = turns.reduce(math.min);
   final highest = turns.reduce(math.max);
   final mid = groupAngle + (lowest + highest) / 2;
+  // A corner takes at most half the way to the nearest member off the trunk, so the trunk's corner and the member's meet.
+  final offTrunk = [for (final t in turns) if ((t - (lowest + highest) / 2).abs() >= onTrunk) (t - (lowest + highest) / 2).abs()];
+  final cornerTurn = math.min(onTrunk * 2, offTrunk.isEmpty ? onTrunk * 2 : offTrunk.reduce(math.min) / 2);
+  final corner = cornerTurn * arc;
   Offset on(double radius, double angle) => center + Offset.fromDirection(angle, radius);
   final trunkEnd = on(arc - corner, mid);
   final rect = Rect.fromCircle(center: center, radius: arc);
@@ -1025,7 +1028,7 @@ Path _curvePath(Offset a, Offset b, double bend) {
     ..lineTo(trunkEnd.dx, trunkEnd.dy);
   for (final side in const [-1.0, 1.0]) {
     final far = (side < 0 ? lowest : highest) - (lowest + highest) / 2;
-    if (side * far <= cornerTurn * 0.5) continue;
+    if (side * far < onTrunk) continue;
     final turnIn = on(arc, mid), leaves = on(arc, mid + side * cornerTurn);
     var sweep = far - 2 * side * cornerTurn;
     if (side * sweep < 0) sweep = 0;
@@ -1039,7 +1042,7 @@ Path _curvePath(Offset a, Offset b, double bend) {
     final at = members[i].at;
     final angle = groupAngle + turns[i];
     final offMid = angle - mid;
-    if (offMid.abs() < cornerTurn * 0.5) {
+    if (offMid.abs() < onTrunk) {
       branches.add(Path()..moveTo(trunkEnd.dx, trunkEnd.dy)..lineTo(at.dx, at.dy));
       continue;
     }
@@ -1107,14 +1110,17 @@ void _drawLink(
   required bool running,
   required double scale,
   required double flow,
+  required Color background,
 }) {
+  // A link is solid: its shade is mixed with the background once, so links that cross or join do not darken each other.
+  Color shade(double alpha) => Color.alphaBlend(color.withValues(alpha: color.a * alpha), background);
   final paint =
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round;
   if (!running) {
     paint
-      ..color = color.withValues(alpha: 0.6)
+      ..color = shade(0.6)
       ..strokeWidth = 1.5 * scale;
     canvas.drawPath(path, paint);
     return;
@@ -1122,23 +1128,23 @@ void _drawLink(
   switch (status) {
     case TeamMemberStatus.working:
       paint
-        ..color = color
+        ..color = shade(1)
         ..strokeWidth = 2.4 * scale;
       _dashedPath(canvas, path, paint, 6 * scale, 4 * scale, flow);
     case TeamMemberStatus.done:
     case TeamMemberStatus.failed:
       paint
-        ..color = color
+        ..color = shade(1)
         ..strokeWidth = 1.8 * scale;
       canvas.drawPath(path, paint);
     case TeamMemberStatus.waiting:
       paint
-        ..color = color.withValues(alpha: 0.75)
+        ..color = shade(0.75)
         ..strokeWidth = 1.8 * scale;
       canvas.drawPath(path, paint);
     case null:
       paint
-        ..color = color.withValues(alpha: 0.35)
+        ..color = shade(0.35)
         ..strokeWidth = 1.0 * scale;
       _dashedPath(canvas, path, paint, 1.5 * scale, 4 * scale, 0);
   }
@@ -1349,7 +1355,7 @@ class _BranchPainter extends CustomPainter {
   final Color haloColor;
 
   void _link(Canvas canvas, Path path, Color color, TeamMemberStatus? status) =>
-      _drawLink(canvas, path, color, status, running: running, scale: scale, flow: flow);
+      _drawLink(canvas, path, color, status, running: running, scale: scale, flow: flow, background: haloColor);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1515,7 +1521,7 @@ class _ScenePainter extends CustomPainter {
         members.containsKey(edge.lit)
             ? (_groupColor(agUiTeamGroupKey(members[edge.lit]!.group) ?? '') ?? labelColor.withValues(alpha: 0.5))
             : (edge.lit == sceneLitAny || edge.lit == sceneLitAll ? palette.done : labelColor.withValues(alpha: 0.5));
-    _drawLink(canvas, _curvePath(a, b, edge.bend), color, status, running: running, scale: scale, flow: flow);
+    _drawLink(canvas, _curvePath(a, b, edge.bend), color, status, running: running, scale: scale, flow: flow, background: haloColor);
     if (edge.arrow) {
       final alpha = !running
           ? 0.6
