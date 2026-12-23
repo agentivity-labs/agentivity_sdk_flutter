@@ -395,7 +395,10 @@ class _AgUiTeamGraphState extends State<AgUiTeamGraph>
   // Same design space as the React graph, so both SDKs lay a Team out identically.
   static const _width = 400.0;
   static const _height = 380.0;
-  static const _junction = 0.6;
+  /// How far past the ring a group's badge stands, in design units: beyond its members and their names.
+  static const _badgeBeyond = 50.0;
+  /// How wide a name may be, in design units: two closer side by side would touch.
+  static const _nameRoom = 80.0;
   static const _nodeRadius = 13.0;
   static const _hubRadius = 21.0;
   static const _labelMax = 16;
@@ -474,9 +477,8 @@ class _AgUiTeamGraphState extends State<AgUiTeamGraph>
       text.length > _labelMax ? '${text.substring(0, _labelMax - 1)}…' : text;
 
   /// The drawing space for a box of [width] × [height] pixels: elements keep the size they have at the design size, scaled by
-  /// the tighter of the two dimensions, and the ring stretches to the rest of the space (never past 1.4 : 1 either way, so a
-  /// tall narrow box gets a centered constellation, not a thread, and a wide low one no links stretched across it). Mirrors the
-  /// React graph.
+  /// the tighter of the two dimensions, and the ring is a true circle as large as the tighter side allows, centered in the box
+  /// (never an oval stretched to the wider side). Mirrors the React graph.
   static _Frame _frameFor(double width, double height) {
     final fitted = math.min(width / _width, height / _height);
     // A tall, narrow box (a side panel) would make everything tiny that way, so there the scale follows the width — down to
@@ -484,10 +486,10 @@ class _AgUiTeamGraphState extends State<AgUiTeamGraph>
     final scale = height > width * _tallBox ? math.max(fitted, math.min(1.0, width / _narrowWidth)) : fitted;
     final w = math.min(width / scale, 1200.0);
     final h = math.min(height / scale, 1200.0);
-    // Never past 1.4 : 1 either way: a wide, low box gets a centered constellation too, not links stretched across it.
-    final roomY = math.max(h / 2 - 58, 85.0);
-    final ringX = math.min(math.max(w / 2 - 48, 100.0), roomY * 1.4);
-    final ringY = math.min(roomY, ringX * 1.4);
+    // A circle: as wide as it is high, whatever the shape of the box.
+    final ring = math.min(math.max(w / 2 - 48, 100.0), math.max(h / 2 - 58, 85.0));
+    final ringX = ring;
+    final ringY = ring;
     return _Frame(
       scale: scale,
       width: w,
@@ -505,9 +507,9 @@ class _AgUiTeamGraphState extends State<AgUiTeamGraph>
         frame.ringY * scale * math.sin(angle),
       );
 
-  /// Lays the members out as a constellation: each group gets an angular sector of the ring in proportion to its size, a
-  /// junction dot on the way to it, and its members spread across the sector. A member without a group, or alone in its group,
-  /// is its own sector, linked straight to the hub. Mirrors the React graph.
+  /// Lays the members out as a constellation: each group gets an angular sector of the ring in proportion to its size and its
+  /// members spread across the sector, each linked to the hub itself (never to an empty point on the way). Its badge stands
+  /// outside the ring, past its members. Mirrors the React graph.
   static List<_Branch> _layout(List<AgUiTeamMember> others, _Frame frame) {
     final units = <List<AgUiTeamMember>>[];
     for (final member in others) {
@@ -527,30 +529,16 @@ class _AgUiTeamGraphState extends State<AgUiTeamGraph>
       final key = agUiTeamGroupKey(unit.first.group);
       final sector = 2 * math.pi * unit.length / total;
       final middle = cursor + sector / 2;
-      // A group of one member has nothing to branch: its member is linked straight to the hub (a junction for one member read
-      // as a second link). Its badge stays, where the junction would be, beside that link.
-      final badge = key == null ? null : _onRing(frame, middle, _junction);
-      final junction = unit.length == 1 ? null : badge;
+      final badge = key == null ? null : _onRing(frame, middle) + Offset.fromDirection(middle, _badgeBeyond);
       final placed = <_Placed>[];
       for (var i = 0; i < unit.length; i++) {
         final angle = cursor + sector * (i + 0.5) / unit.length;
-        final flare = unit.length > 1 ? (angle - middle) / sector : 0.0;
-        // A crowded group staggers its members on two rings, so their names never touch.
-        final scale = unit.length > 3 && i.isOdd ? 0.82 : 1.0;
-        placed.add(
-          _Placed(
-            unit[i],
-            _onRing(frame, angle, scale),
-            junction ?? frame.center,
-            junction == null ? 0.12 : -flare * 0.9,
-          ),
-        );
+        placed.add(_Placed(unit[i], _onRing(frame, angle), angle));
       }
       branches.add(
         _Branch(
           key: key,
           name: key == null ? null : unit.first.group!.trim(),
-          junction: junction,
           badge: badge,
           angle: middle,
           members: placed,
@@ -558,7 +546,23 @@ class _AgUiTeamGraphState extends State<AgUiTeamGraph>
       );
       cursor += sector;
     }
-    return branches;
+    return _namesApart(branches);
+  }
+
+  /// Every member stays on the ring; its name moves instead. A name goes outside the ring (above a member of the upper half,
+  /// below one of the lower half), and goes to the other side of its member when it would touch its neighbour's name.
+  static List<_Branch> _namesApart(List<_Branch> branches) {
+    final all = [for (final b in branches) ...b.members];
+    final above = [for (final p in all) math.sin(p.angle) < 0];
+    for (var i = 1; i < all.length; i++) {
+      final gap = all[i].at - all[i - 1].at;
+      if (above[i] == above[i - 1] && gap.dx.abs() < _nameRoom && gap.dy.abs() < _nodeRadius * 2) above[i] = !above[i];
+    }
+    var i = 0;
+    return [
+      for (final b in branches)
+        _Branch(key: b.key, name: b.name, badge: b.badge, angle: b.angle, members: [for (final p in b.members) _Placed(p.member, p.at, p.angle, labelAbove: above[i++])]),
+    ];
   }
 
   @override
@@ -846,6 +850,7 @@ class _AgUiTeamGraphState extends State<AgUiTeamGraph>
                                         _nodeRadius,
                                         statuses[placed.member.memberEntityId],
                                         resting,
+                                        labelAbove: placed.labelAbove,
                                       ),
                                   if (hub != null)
                                     node(
@@ -951,21 +956,22 @@ class _Frame {
 }
 
 class _Placed {
-  const _Placed(this.member, this.at, this.from, this.bend);
+  const _Placed(this.member, this.at, this.angle, {this.labelAbove = false});
 
   final AgUiTeamMember member;
   final Offset at;
 
-  /// Where the member's link starts: its group's junction, or the hub for a member without a group.
-  final Offset from;
-  final double bend;
+  /// Its name above it rather than below.
+  final bool labelAbove;
+
+  /// Its direction from the center, in radians: its link comes to it that way.
+  final double angle;
 }
 
 class _Branch {
   const _Branch({
     required this.key,
     required this.name,
-    required this.junction,
     required this.badge,
     required this.angle,
     required this.members,
@@ -975,12 +981,10 @@ class _Branch {
 
   /// The group's name as written by the team editor.
   final String? name;
-  final Offset? junction;
-
-  /// Where the group's badge is set: beside its junction, or for a group of one, at that place beside its link.
+  /// Where the group's badge is set: outside the ring, past its members.
   final Offset? badge;
 
-  /// Direction of the junction from the center, in radians.
+  /// Direction of the group's middle from the center, in radians: its links leave the hub that way.
   final double angle;
   final List<_Placed> members;
 }
@@ -993,6 +997,18 @@ Path _curvePath(Offset a, Offset b, double bend) {
   return Path()
     ..moveTo(a.dx, a.dy)
     ..quadraticBezierTo(control.dx, control.dy, b.dx, b.dy);
+}
+
+/// A link from the hub at [a] to a member at [b]: it leaves the hub towards its group ([groupAngle]) and comes to its member
+/// along the member's own direction ([angle]), so the links of a group leave together and part like branches. Straight when
+/// the member is [alone] in its group.
+Path _hubLink(Offset a, Offset b, double groupAngle, double angle, {required bool alone}) {
+  final path = Path()..moveTo(a.dx, a.dy);
+  if (alone) return path..lineTo(b.dx, b.dy);
+  final length = (b - a).distance;
+  final leaves = a + Offset.fromDirection(groupAngle, length * 0.45);
+  final comes = b - Offset.fromDirection(angle, length * 0.35);
+  return path..cubicTo(leaves.dx, leaves.dy, comes.dx, comes.dy, b.dx, b.dy);
 }
 
 Offset _controlPoint(Offset a, Offset b, double bend) {
@@ -1035,7 +1051,6 @@ void _drawLink(
   Path path,
   Color color,
   TeamMemberStatus? status, {
-  required bool trunk,
   required bool running,
   required double scale,
   required double flow,
@@ -1047,7 +1062,7 @@ void _drawLink(
   if (!running) {
     paint
       ..color = color.withValues(alpha: 0.6)
-      ..strokeWidth = (trunk ? 2.4 : 1.5) * scale;
+      ..strokeWidth = 1.5 * scale;
     canvas.drawPath(path, paint);
     return;
   }
@@ -1246,7 +1261,7 @@ void _drawPill(
   countText.dispose();
 }
 
-/// Draws the constellation's links, junction dots and group names. A link is drawn in its branch's color: faint and dotted
+/// Draws the constellation's links and group names. A link is drawn in its branch's color: faint and dotted
 /// once a run has started and its member is not in it, solid when done, animated while working; before any run every link is
 /// solid, as a plain picture of the team.
 class _BranchPainter extends CustomPainter {
@@ -1280,18 +1295,8 @@ class _BranchPainter extends CustomPainter {
   final Color labelColor;
   final Color haloColor;
 
-  TeamMemberStatus? _litStatus(_Branch branch) {
-    final all = [
-      for (final p in branch.members) statuses[p.member.memberEntityId],
-    ];
-    if (all.contains(TeamMemberStatus.working)) return TeamMemberStatus.working;
-    if (all.contains(TeamMemberStatus.waiting)) return TeamMemberStatus.waiting;
-    if (all.contains(TeamMemberStatus.done)) return TeamMemberStatus.done;
-    return null;
-  }
-
-  void _link(Canvas canvas, Path path, Color color, TeamMemberStatus? status, {required bool trunk}) =>
-      _drawLink(canvas, path, color, status, trunk: trunk, running: running, scale: scale, flow: flow);
+  void _link(Canvas canvas, Path path, Color color, TeamMemberStatus? status) =>
+      _drawLink(canvas, path, color, status, running: running, scale: scale, flow: flow);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1299,37 +1304,14 @@ class _BranchPainter extends CustomPainter {
     final hubAlone = hasHub && hubGroupKey != null && !branches.any((b) => b.key == hubGroupKey);
     for (final branch in branches) {
       final color = colors[branch.key] ?? labelColor.withValues(alpha: 0.5);
-      final lit = _litStatus(branch);
-      final junction = branch.junction;
-      if (hasHub && junction != null) {
-        _link(
-          canvas,
-          _curvePath(center * scale, junction * scale, 0.14),
-          color,
-          lit,
-          trunk: true,
-        );
-      }
-      if (hasHub || junction != null) {
+      // Every link goes from the hub to a member: never to an empty point. A group's links leave the hub together, its way,
+      // then part to their members; a member alone is linked straight.
+      if (hasHub) {
         for (final p in branch.members) {
-          _link(
-            canvas,
-            _curvePath(p.from * scale, p.at * scale, p.bend),
-            color,
-            statuses[p.member.memberEntityId],
-            trunk: false,
-          );
+          _link(canvas, _hubLink(center * scale, p.at * scale, branch.angle, p.angle, alone: branch.members.length == 1), color, statuses[p.member.memberEntityId]);
         }
       }
-      if (junction != null) {
-        final active = !running || lit != null;
-        canvas.drawCircle(
-          junction * scale,
-          2.6 * scale,
-          Paint()..color = color.withValues(alpha: active ? 1.0 : 0.4),
-        );
-      }
-      if (branch.name != null && branch.badge != null) _label(canvas, branch, color);
+      if (branch.name != null && branch.badge != null) _label(canvas, branch, color, size);
     }
     if (hubAlone && hubGroupName != null) {
       final color = colors[hubGroupKey] ?? labelColor.withValues(alpha: 0.5);
@@ -1346,11 +1328,9 @@ class _BranchPainter extends CustomPainter {
     }
   }
 
-  // The group's badge, set beside its junction, clear of the links.
-  void _label(Canvas canvas, _Branch branch, Color color) {
-    final px = -math.sin(branch.angle);
-    final py = math.cos(branch.angle);
-    final j = branch.badge! * scale;
+  // The group's badge, outside the ring past its members, kept inside the drawing.
+  void _label(Canvas canvas, _Branch branch, Color color, Size size) {
+    final at = branch.badge! * scale;
     _drawPill(
       canvas,
       name: branch.name!,
@@ -1360,7 +1340,10 @@ class _BranchPainter extends CustomPainter {
       scale: scale,
       labelColor: labelColor,
       haloColor: haloColor,
-      centerFor: (width) => Offset(j.dx + px * (width / 2 + 6 * scale), j.dy + py * 13 * scale),
+      centerFor: (width) => Offset(
+        at.dx.clamp(width / 2 + 2, math.max(width / 2 + 2, size.width - width / 2 - 2)),
+        at.dy.clamp(10 * scale, math.max(10 * scale, size.height - 10 * scale)),
+      ),
     );
   }
 
@@ -1477,7 +1460,7 @@ class _ScenePainter extends CustomPainter {
         members.containsKey(edge.lit)
             ? (_groupColor(agUiTeamGroupKey(members[edge.lit]!.group) ?? '') ?? labelColor.withValues(alpha: 0.5))
             : (edge.lit == sceneLitAny || edge.lit == sceneLitAll ? palette.done : labelColor.withValues(alpha: 0.5));
-    _drawLink(canvas, _curvePath(a, b, edge.bend), color, status, trunk: false, running: running, scale: scale, flow: flow);
+    _drawLink(canvas, _curvePath(a, b, edge.bend), color, status, running: running, scale: scale, flow: flow);
     if (edge.arrow) {
       final alpha = !running
           ? 0.6
