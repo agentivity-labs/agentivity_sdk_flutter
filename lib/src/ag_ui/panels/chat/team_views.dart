@@ -999,16 +999,69 @@ Path _curvePath(Offset a, Offset b, double bend) {
     ..quadraticBezierTo(control.dx, control.dy, b.dx, b.dy);
 }
 
-/// A link from the hub at [a] to a member at [b]: it leaves the hub towards its group ([groupAngle]) and comes to its member
-/// along the member's own direction ([angle]), so the links of a group leave together and part like branches. Straight when
-/// the member is [alone] in its group.
-Path _hubLink(Offset a, Offset b, double groupAngle, double angle, {required bool alone}) {
-  final path = Path()..moveTo(a.dx, a.dy);
-  if (alone) return path..lineTo(b.dx, b.dy);
-  final length = (b - a).distance;
-  final leaves = a + Offset.fromDirection(groupAngle, length * 0.45);
-  final comes = b - Offset.fromDirection(angle, length * 0.35);
-  return path..cubicTo(leaves.dx, leaves.dy, comes.dx, comes.dy, b.dx, b.dy);
+/// The links of a group from the hub at [center] to its members ([at], [angle] their direction from the center), around the
+/// group's way [groupAngle]: one trunk from the hub, one arc around the hub inside the members, joined to the trunk by a rounded
+/// corner on each side that has members, then from the arc a branch with a rounded corner to each member. The trunk and the arc
+/// ([shared], null when there is none) are drawn once; [branches] has one path per member, in their order. A member alone is
+/// linked straight.
+({Path? shared, List<Path> branches}) _groupLinks(Offset center, List<({Offset at, double angle})> members, double groupAngle) {
+  if (members.length == 1) {
+    final at = members.single.at;
+    return (shared: null, branches: [Path()..moveTo(center.dx, center.dy)..lineTo(at.dx, at.dy)]);
+  }
+  final ring = members.fold<double>(0, (sum, m) => sum + (m.at - center).distance) / members.length;
+  final arc = ring * 0.58;
+  final corner = ring * 0.09;
+  final cornerTurn = corner / arc;
+  final turns = [for (final m in members) _turnOf(m.angle - groupAngle)];
+  final lowest = turns.reduce(math.min);
+  final highest = turns.reduce(math.max);
+  final mid = groupAngle + (lowest + highest) / 2;
+  Offset on(double radius, double angle) => center + Offset.fromDirection(angle, radius);
+  final trunkEnd = on(arc - corner, mid);
+  final rect = Rect.fromCircle(center: center, radius: arc);
+  final shared = Path()
+    ..moveTo(center.dx, center.dy)
+    ..lineTo(trunkEnd.dx, trunkEnd.dy);
+  for (final side in const [-1.0, 1.0]) {
+    final far = (side < 0 ? lowest : highest) - (lowest + highest) / 2;
+    if (side * far <= cornerTurn * 0.5) continue;
+    final turnIn = on(arc, mid), leaves = on(arc, mid + side * cornerTurn);
+    var sweep = far - 2 * side * cornerTurn;
+    if (side * sweep < 0) sweep = 0;
+    shared
+      ..moveTo(trunkEnd.dx, trunkEnd.dy)
+      ..quadraticBezierTo(turnIn.dx, turnIn.dy, leaves.dx, leaves.dy)
+      ..arcTo(rect, mid + side * cornerTurn, sweep, false);
+  }
+  final branches = <Path>[];
+  for (var i = 0; i < members.length; i++) {
+    final at = members[i].at;
+    final angle = groupAngle + turns[i];
+    final offMid = angle - mid;
+    if (offMid.abs() < cornerTurn * 0.5) {
+      branches.add(Path()..moveTo(trunkEnd.dx, trunkEnd.dy)..lineTo(at.dx, at.dy));
+      continue;
+    }
+    final side = offMid.sign;
+    final from = on(arc, angle - side * cornerTurn), bend = on(arc, angle), out = on(arc + corner, angle);
+    branches.add(Path()
+      ..moveTo(from.dx, from.dy)
+      ..quadraticBezierTo(bend.dx, bend.dy, out.dx, out.dy)
+      ..lineTo(at.dx, at.dy));
+  }
+  return (shared: shared, branches: branches);
+}
+
+/// [angle] brought between -pi and pi.
+double _turnOf(double angle) => math.atan2(math.sin(angle), math.cos(angle));
+
+/// How the trunk and the arc of a group are drawn: as its liveliest member (working, then waiting, then finished).
+TeamMemberStatus? _sharedStatus(Iterable<TeamMemberStatus?> statuses) {
+  for (final status in const [TeamMemberStatus.working, TeamMemberStatus.waiting, TeamMemberStatus.done, TeamMemberStatus.failed]) {
+    if (statuses.contains(status)) return status;
+  }
+  return null;
 }
 
 Offset _controlPoint(Offset a, Offset b, double bend) {
@@ -1304,11 +1357,13 @@ class _BranchPainter extends CustomPainter {
     final hubAlone = hasHub && hubGroupKey != null && !branches.any((b) => b.key == hubGroupKey);
     for (final branch in branches) {
       final color = colors[branch.key] ?? labelColor.withValues(alpha: 0.5);
-      // Every link goes from the hub to a member: never to an empty point. A group's links leave the hub together, its way,
-      // then part to their members; a member alone is linked straight.
+      // A group's links leave the hub as one trunk, open into one arc, then branch to each member; a member alone is linked
+      // straight.
       if (hasHub) {
-        for (final p in branch.members) {
-          _link(canvas, _hubLink(center * scale, p.at * scale, branch.angle, p.angle, alone: branch.members.length == 1), color, statuses[p.member.memberEntityId]);
+        final links = _groupLinks(center * scale, [for (final p in branch.members) (at: p.at * scale, angle: p.angle)], branch.angle);
+        if (links.shared case final shared?) _link(canvas, shared, color, _sharedStatus([for (final p in branch.members) statuses[p.member.memberEntityId]]));
+        for (var i = 0; i < branch.members.length; i++) {
+          _link(canvas, links.branches[i], color, statuses[branch.members[i].member.memberEntityId]);
         }
       }
       if (branch.name != null && branch.badge != null) _label(canvas, branch, color, size);
