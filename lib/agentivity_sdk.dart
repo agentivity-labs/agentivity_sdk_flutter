@@ -63,6 +63,7 @@ export 'src/ag_ui/panels/chat/ag_ui_chat_discussion.dart';
 export 'src/ag_ui/panels/chat/chat_activity.dart';
 export 'src/ag_ui/panels/chat/conversation_end.dart';
 export 'src/ag_ui/panels/chat/member_avatar.dart';
+export 'src/ag_ui/panels/chat/pixel_picture.dart';
 export 'src/ag_ui/panels/chat/face_avatars.dart';
 export 'src/ag_ui/panels/chat/run_error.dart';
 export 'src/artifacts/interaction/ag_unknown_ask.dart';

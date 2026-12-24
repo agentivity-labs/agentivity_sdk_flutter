@@ -1,3 +1,4 @@
+import '../../../icons/icon_ref.dart';
 import 'dart:convert';
 
 import 'workflow_argument_type.dart';
@@ -26,6 +27,8 @@ class WorkflowEntity implements AgentivityEntity {
     List<String>? tags,
     List<WorkflowOutput>? outputs,
     this.portrait,
+    this.icon,
+    this.iconRead = false,
     this.vibeAppContext,
   })  : tags = tags ?? const [],
         outputs = outputs == null ? <WorkflowOutput>[] : List<WorkflowOutput>.from(outputs),
@@ -60,6 +63,13 @@ class WorkflowEntity implements AgentivityEntity {
   /// Desk, as an agent has one. Null for none.
   String? portrait;
 
+  /// Its icon, shown where it has no portrait (an [IconRef] of the standard set). Null: none, and a picture drawn from its id.
+  IconRef? icon;
+
+  /// Whether [icon] was read from the platform: a save then says it, none included (removing it); a workflow made here without
+  /// one says nothing of it.
+  final bool iconRead;
+
   /// Its setting « VibeApp Context »: what it says of the fields its application gives it (see [VibeAppField]). Null when it was not
   /// read (a save without it keeps the one saved).
   List<VibeAppField>? vibeAppContext;
@@ -84,6 +94,8 @@ class WorkflowEntity implements AgentivityEntity {
       tags: (json['tags'] as List<dynamic>?)?.whereType<String>().toList(),
       outputs: (json['outputs'] as List<dynamic>? ?? const []).whereType<Map>().map((entry) => WorkflowOutput.fromJson(Map<String, dynamic>.from(entry))).toList(),
       portrait: json['portrait'] as String?,
+      icon: IconRef.tryParse(json['icon']),
+      iconRead: true,
       vibeAppContext: VibeAppField.listFromJson(json['vibeAppContext']),
     );
   }
@@ -101,6 +113,7 @@ class WorkflowEntity implements AgentivityEntity {
         if (dataTables.isNotEmpty) 'dataTables': dataTables.map((name, table) => MapEntry(name, table.toJson())),
         if (outputs.isNotEmpty) 'outputs': outputs.map((output) => output.toJson()).toList(),
         if (portrait != null) 'portrait': portrait,
+        if (icon != null) 'icon': icon!.toJson() else if (iconRead) 'icon': const {'type': IconRef.materialType, 'value': ''},
         if (vibeAppContext != null) 'vibeAppContext': [for (final f in vibeAppContext!) f.toJson()],
       };
 }

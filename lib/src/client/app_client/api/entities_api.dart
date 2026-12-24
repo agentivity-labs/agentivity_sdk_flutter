@@ -154,7 +154,7 @@ class EntitiesApi {
     final response = await _c.get<Map<String, dynamic>>(
       AgentivityHttpCore.v1('/agentic/teams/${teamId.trim()}'),
     );
-    return TeamStructure.fromJson(response.data ?? const <String, dynamic>{});
+    return TeamStructure.fromJson(response.data ?? const <String, dynamic>{}, baseUrl: _c.dio.options.baseUrl);
   }
 
   Future<List<WorkflowEntity>> fetchWorkflows() async {

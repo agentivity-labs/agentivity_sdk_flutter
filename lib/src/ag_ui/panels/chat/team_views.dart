@@ -9,6 +9,7 @@ import '../../../icons/icon_ref.dart';
 import 'chat_controller.dart';
 import 'execution_statuses_controller.dart';
 import 'member_avatar.dart';
+import 'pixel_picture.dart';
 import 'team_appearance.dart';
 import 'team_layouts.dart';
 import 'team_topology.dart';
@@ -23,6 +24,7 @@ class AgUiTeamMember {
     required this.displayName,
     this.label,
     this.icon,
+    this.imageUrl,
     this.group,
     this.groupColor,
     this.topology,
@@ -30,8 +32,11 @@ class AgUiTeamMember {
   final String memberEntityId;
   final String displayName;
 
-  /// The icon the team editor gave this member (an [IconRef] into the platform's icon catalog). Drawn when the app's own avatar resolver
-  /// has nothing for this member.
+  /// The portrait of the member's agent, team or workflow, a whole address; drawn before its icon.
+  final String? imageUrl;
+
+  /// The icon of the member's agent, team or workflow (an [IconRef] into the platform's icon catalog). Drawn when the app's own
+  /// avatar resolver has nothing for this member and it has no portrait; without either, a picture drawn from its id.
   final IconRef? icon;
 
   /// The group the team editor put this member in; members of a group are drawn together and share a color.
@@ -68,6 +73,7 @@ extension AgUiTeamStructureMembers on TeamStructure {
           memberEntityId: m.memberEntityId,
           displayName: m.displayName ?? m.memberEntityId,
           icon: m.icon,
+          imageUrl: m.portraitUrl,
           group: m.group,
           groupColor: agUiParseHexColor(groupColors[agUiTeamGroupKey(m.group)]),
           topology: topology,
@@ -96,11 +102,12 @@ AgUiMemberAvatar? Function(AgUiChatMember) agUiTeamAvatarResolver(
     final member = byId[chatMember.memberEntityId];
     if (member == null) return resolved;
     return AgUiMemberAvatar(
-      imageUrl: resolved?.imageUrl,
+      imageUrl: resolved?.imageUrl ?? (resolved?.emoji == null && resolved?.icon == null ? member.imageUrl : null),
       emoji: resolved?.emoji,
       icon: resolved?.icon ?? member.icon,
       color: resolved?.color ?? groupColors[agUiTeamGroupKey(member.group)],
       initials: resolved?.initials,
+      seed: resolved?.seed ?? member.memberEntityId,
     );
   };
 }
@@ -115,11 +122,12 @@ AgUiMemberAvatar? Function(AgUiChatMember) agUiMemberAvatarFor(
   return (chatMember) {
     final resolved = resolver?.call(chatMember);
     return AgUiMemberAvatar(
-      imageUrl: resolved?.imageUrl,
+      imageUrl: resolved?.imageUrl ?? (resolved?.emoji == null && resolved?.icon == null ? member.imageUrl : null),
       emoji: resolved?.emoji,
       icon: resolved?.icon ?? member.icon,
       color: resolved?.color ?? groupColor,
       initials: resolved?.initials,
+      seed: resolved?.seed ?? member.memberEntityId,
     );
   };
 }
@@ -1635,7 +1643,9 @@ class _TeamHexNode extends StatelessWidget {
     final accent = base;
     final glyph = avatar.emoji == null ? agUiIcon(avatar.icon) : null;
     final content =
-        avatar.imageUrl != null
+        avatar.imageUrl == null && avatar.emoji == null && glyph == null && avatar.seed != null
+            ? AgUiPixelPicture(seed: avatar.seed!, size: size * 0.5, shape: AgUiPixelShape.bare)
+            : avatar.imageUrl != null
             ? ClipPath(
               clipper: const _HexClipper(),
               child: Image.network(

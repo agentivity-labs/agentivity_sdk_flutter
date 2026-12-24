@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../icons/icon_ref.dart';
+import 'pixel_picture.dart';
 
 /// Identity of a team member/agent whose turn is being rendered (active-member indicator or a message's speaker label).
 class AgUiChatMember {
@@ -10,8 +11,8 @@ class AgUiChatMember {
 }
 
 /// What to render for a member's avatar. All fields optional — an app can supply
-/// whichever it has (`imageUrl` wins if present, then `emoji`, then a catalog `icon`, then initials).
-/// `color` styles the background when no `imageUrl` is given.
+/// whichever it has (`imageUrl` wins if present, then `emoji`, then a catalog `icon`, then the picture drawn from `seed`, then
+/// initials). `color` styles the background when no `imageUrl` is given.
 class AgUiMemberAvatar {
   const AgUiMemberAvatar({
     this.imageUrl,
@@ -19,6 +20,7 @@ class AgUiMemberAvatar {
     this.icon,
     this.color,
     this.initials,
+    this.seed,
   });
   final String? imageUrl;
   final String? emoji;
@@ -28,6 +30,10 @@ class AgUiMemberAvatar {
   final IconRef? icon;
   final Color? color;
   final String? initials;
+
+  /// What the picture of a member without portrait nor icon is drawn from: the id of its agent, team or workflow
+  /// ([AgUiPixelPicture]), the same picture as in the Studio and the Desk.
+  final String? seed;
 }
 
 const _defaultPalette = [
@@ -79,6 +85,7 @@ AgUiMemberAvatar resolveMemberAvatar(
     icon: resolved?.icon,
     color: resolved?.color ?? fallbackColor,
     initials: resolved?.initials ?? fallbackInitials,
+    seed: resolved?.seed ?? member.memberEntityId,
   );
 }
 
@@ -109,6 +116,10 @@ class MemberAvatarWidget extends StatelessWidget {
       );
     }
     final glyph = avatar.emoji == null ? agUiIcon(avatar.icon) : null;
+    final seed = avatar.seed;
+    if (avatar.emoji == null && glyph == null && seed != null) {
+      return AgUiPixelPicture(seed: seed, size: size, shape: AgUiPixelShape.circle);
+    }
     return CircleAvatar(
       radius: size / 2,
       backgroundColor: avatar.color,

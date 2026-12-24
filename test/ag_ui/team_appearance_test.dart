@@ -137,7 +137,7 @@ void main() {
   });
 
   group('drawing', () {
-    testWidgets('an avatar with a catalog icon shows the glyph; an unknown icon falls back to initials', (tester) async {
+    testWidgets('an avatar with a catalog icon shows the glyph; an unknown icon falls back to the picture drawn from its id', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -152,7 +152,8 @@ void main() {
       );
 
       expect(find.byIcon(Icons.hotel), findsOneWidget);
-      expect(find.text('ZT'), findsOneWidget);
+      expect(find.byType(AgUiPixelPicture), findsOneWidget);
+      expect(find.text('ZT'), findsNothing);
     });
 
     testWidgets('an emoji the app chose wins over the icon', (tester) async {

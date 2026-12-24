@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../icons/icon_ref.dart';
+
 // The models of a person's own work on an instance (Agentivity Desk): who is signed in, their conversations as they keep them,
 // their groups, what waits for their answer, the people a conversation is shared with, the time saved, and how the Desk looks.
 
@@ -135,7 +137,7 @@ class DeskCockpit {
 /// What the Desk says of an element: its suggestions, and the time it saves each time (set by hand, or measured).
 @immutable
 class DeskEntityInfo {
-  const DeskEntityInfo({this.starters = const [], this.minutesSaved, this.agents = 0, this.faces = const []});
+  const DeskEntityInfo({this.starters = const [], this.minutesSaved, this.agents = 0, this.faces = const [], this.portrait, this.icon});
 
   final List<String> starters;
   final double? minutesSaved;
@@ -146,14 +148,28 @@ class DeskEntityInfo {
   /// The faces of the first of them, the one who leads first: an agent's is its own.
   final List<DeskFace> faces;
 
+  /// How the Solution itself looks: the address of its portrait (relative to the platform), else its icon, else neither (a
+  /// picture drawn from its id).
+  final String? portrait;
+  final IconRef? icon;
+
   factory DeskEntityInfo.fromJson(Map<String, dynamic> json) => DeskEntityInfo(
         starters: _strings(json['starters']),
         minutesSaved: _number(json['minutesSaved']),
         agents: (json['agents'] as num?)?.toInt() ?? 0,
         faces: [for (final f in (json['faces'] as List?) ?? const []) if (f is Map) DeskFace.fromJson(f.cast<String, dynamic>())],
+        portrait: _text(json['portrait']),
+        icon: IconRef.tryParse(json['icon']),
       );
 
-  Map<String, dynamic> toJson() => {'starters': starters, 'minutesSaved': minutesSaved, 'agents': agents, 'faces': [for (final f in faces) f.toJson()]};
+  Map<String, dynamic> toJson() => {
+        'starters': starters,
+        'minutesSaved': minutesSaved,
+        'agents': agents,
+        'faces': [for (final f in faces) f.toJson()],
+        if (portrait != null) 'portrait': portrait,
+        if (icon != null) 'icon': icon!.toJson(),
+      };
 }
 
 /// One agent at work in a Solution, as the Desk shows it: its name in the team, its line on what it does, and the address of its

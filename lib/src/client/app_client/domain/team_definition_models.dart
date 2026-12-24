@@ -13,6 +13,7 @@ class TeamMemberPosition {
     this.displayName,
     this.role,
     this.icon,
+    this.portraitUrl,
     this.group,
   });
 
@@ -27,14 +28,19 @@ class TeamMemberPosition {
   final String? displayName;
   final String? role;
 
-  /// The icon the member wears — an [IconRef] into the platform's icon catalog (`GET /api/v1/icons`), chosen in the team
-  /// editor or suggested when it was saved.
+  /// The icon of the member's agent, team or workflow — an [IconRef] into the platform's icon catalog (`GET /api/v1/icons`),
+  /// chosen in its editor. Null: none.
   final IconRef? icon;
+
+  /// Where the portrait of the member's agent, team or workflow is served, when it has one: drawn before its icon. Whole when
+  /// the team was read with the address of the platform ([TeamStructure.fromJson]'s `baseUrl`).
+  final String? portraitUrl;
 
   /// The group the team editor put this member in, if any.
   final String? group;
 
-  factory TeamMemberPosition.fromJson(Map<String, dynamic> json) {
+  factory TeamMemberPosition.fromJson(Map<String, dynamic> json, {String? baseUrl}) {
+    final portrait = _text(json['portrait']);
     return TeamMemberPosition(
       topologyPositionId: _text(json['topologyPositionId']) ?? '',
       memberEntityId: _text(json['memberEntityId']) ?? '',
@@ -42,6 +48,7 @@ class TeamMemberPosition {
       displayName: _text(json['displayName']),
       role: _text(json['role']),
       icon: IconRef.tryParse(json['icon']),
+      portraitUrl: portrait == null ? null : _whole(portrait, baseUrl),
       group: _text(json['group']),
     );
   }
@@ -106,7 +113,8 @@ class TeamStructure {
   /// makes it the manager. Null for a team of another kind.
   TeamMemberPosition? get manager => orchestratorId == 'manager-led' ? members.firstOrNull : null;
 
-  factory TeamStructure.fromJson(Map<String, dynamic> json) {
+  /// [baseUrl], the address of the platform, makes the address of each member's portrait whole.
+  factory TeamStructure.fromJson(Map<String, dynamic> json, {String? baseUrl}) {
     List<T> list<T>(Object? raw, T Function(Map<String, dynamic>) parse) {
       if (raw is! List) return const [];
       return raw
@@ -126,11 +134,18 @@ class TeamStructure {
       name: _text(json['name']) ?? '',
       orchestratorId: _text(json['orchestratorId']) ?? '',
       goal: _text(json['goal']),
-      members: list(json['members'], TeamMemberPosition.fromJson),
+      members: list(json['members'], (m) => TeamMemberPosition.fromJson(m, baseUrl: baseUrl)),
       connections: list(json['connections'], TeamConnectionDefinition.fromJson),
       groupColors: _groupColors(json['groupColors']),
     );
   }
+}
+
+// An address given relative to the platform, made whole.
+String _whole(String path, String? baseUrl) {
+  if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:') || baseUrl == null || baseUrl.isEmpty) return path;
+  final base = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl;
+  return path.startsWith('/') ? '$base$path' : '$base/$path';
 }
 
 Map<String, String> _groupColors(Object? raw) {
